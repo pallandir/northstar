@@ -40,24 +40,16 @@ const LAUNCHER = [
   "process.exit(r.status)",
 ].join("");
 
-export function hookArgv(
-  ctx: Pick<PlanContext, "launch" | "version">,
-  agent: string,
-  event: "pre-edit" | "post-edit" = "post-edit",
-): string[] {
+export function hookArgv(ctx: Pick<PlanContext, "launch" | "version">, agent: string): string[] {
   const { command, args } = launchOf(ctx);
   const target = command === "node" ? args : [command, ...args];
-  return ["node", "-e", LAUNCHER, ...target, "hook", event, "--agent", agent];
+  return ["node", "-e", LAUNCHER, ...target, "hook", "post-edit", "--agent", agent];
 }
 
 const SAFE_ARG = /^[\w@./:=+-]+$/;
 
-export function hookCommand(
-  ctx: Pick<PlanContext, "launch" | "version">,
-  agent: string,
-  event: "pre-edit" | "post-edit" = "post-edit",
-): string {
-  return hookArgv(ctx, agent, event)
+export function hookCommand(ctx: Pick<PlanContext, "launch" | "version">, agent: string): string {
+  return hookArgv(ctx, agent)
     .map((part) => (SAFE_ARG.test(part) ? part : `"${part}"`))
     .join(" ");
 }
@@ -125,21 +117,14 @@ const skillOps = (path: string): Op[] =>
     label: name === CORE_SKILL ? "skill" : `skill ${name}`,
   }));
 
+const LIVE_NOTE =
+  "For Send to AI to reach Claude Code without pasting, run /plugin install northstar-live --marketplace pallandir/northstar inside Claude Code. Other assistants run northstar listen in the background.";
+
 function claude(ctx: PlanContext): AgentPlan {
   const root = ctx.scope === "user" ? join(ctx.home, ".claude") : join(ctx.project, ".claude");
   const entry: HookEntry = {
     matcher: "Edit|Write|MultiEdit|NotebookEdit",
     hooks: [{ type: "command", command: hookCommand(ctx, "claude"), timeout: 20 }],
-  };
-  const gate: HookEntry = {
-    matcher: "Edit|Write|MultiEdit|NotebookEdit",
-    hooks: [
-      {
-        type: "command",
-        command: hookCommand(ctx, "claude", "pre-edit"),
-        timeout: 10,
-      },
-    ],
   };
   const ops: Op[] = [];
   if (ctx.scope === "user") {
@@ -194,16 +179,16 @@ function claude(ctx: PlanContext): AgentPlan {
       ops,
       notes: [
         "The Northstar Claude plugin is installed, so its hooks, skill and critic agent are used and not registered twice.",
+        LIVE_NOTE,
       ],
     };
   }
   ops.push(
     jsonMerge(
       settings,
-      "design gate and post edit scan hooks",
+      "post edit scan hook",
       (config) => {
-        if (ctx.gate === false) removeHook(config, "PreToolUse");
-        else upsertHook(config, "PreToolUse", gate);
+        removeHook(config, "PreToolUse");
         upsertHook(config, "PostToolUse", entry);
       },
       (config) => {
@@ -220,7 +205,7 @@ function claude(ctx: PlanContext): AgentPlan {
     ...skillOps(join(root, "skills")),
   );
   if (ctx.scope === "project") ops.push(blockMerge(join(ctx.project, "CLAUDE.md"), ctx));
-  return { agent: "claude", ops, notes: [] };
+  return { agent: "claude", ops, notes: [LIVE_NOTE] };
 }
 
 function codex(ctx: PlanContext): AgentPlan {

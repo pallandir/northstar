@@ -27,9 +27,9 @@ Two people usually share a screen. An engineer builds it, a designer refines it.
 
 Refine starts with an audit, then critiques and polishes one lever at a time. Adapt carries a design to a new target such as a theme or a breakpoint. Modernise derives a brief and a system from existing code, then proposes changes in safe increments. The agent runs these as prompts: `brief`, `direct`, `system`, `compose`, `critique`, `polish`, `build`, `refine`, `finish`, `adapt` and `modernise`.
 
-## DESIGN.md comes first
+## DESIGN.md
 
-No UI file is created or edited until `DESIGN.md` exists, parses, has no unfilled placeholders and names a mode. This applies to every task, including small edits and polish passes, because a design system that is written afterwards describes the result instead of steering it. `northstar_context` reports the state in its `gate` field and says how to open it. In Claude Code an edit hook enforces the rule by denying edits to UI source files until the gate is open, and other agents are reminded after each edit. Set `NORTHSTAR_GATE=off` to skip it for a session, or install with `--no-gate`.
+For new UI, a redesign or a refine, write `DESIGN.md` first and make sure it parses, has no unfilled placeholders and names a mode, because a design system that is written afterwards describes the result instead of steering it. It is a recommendation, nothing blocks an edit, and a small tweak, a polish pass or a browser comment never needs it. `northstar_context` reports the state in its `design` and `missing` fields and says how to fill it.
 
 ## Modes
 

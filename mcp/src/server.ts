@@ -5,6 +5,7 @@ import { VERSION } from "./config.js";
 import type { BrokerLink } from "./daemon/link.js";
 import type { DesignData } from "./data/index.js";
 import { RESOLVE_DIRECTIVE } from "./directive.js";
+import { projectRoot } from "./lib/paths.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import type { CommentStore } from "./store.js";
@@ -23,8 +24,8 @@ export type Surface = (typeof SURFACES)[number];
 
 const DESIGN_INSTRUCTIONS = `\
 Northstar is a UI design advisory framework. For any UI design, redesign, polish, adapt or review work, use the \
-northstar skill and call northstar_context first when it is listed. Write DESIGN.md before any UI code and keep \
-the gate in northstar_context open. Work library first and avoid generic AI defaults. Without the skill, read \
+northstar skill and call northstar_context first when it is listed. Writing DESIGN.md before UI code is \
+recommended, northstar_context reports its state. Work library first and avoid generic AI defaults. Without the skill, read \
 the references at northstar://canon.`;
 
 const COMMENTS_INSTRUCTIONS = `\
@@ -44,7 +45,7 @@ export function createDesignServer(
   registerPrompts(server);
   registerResources(server, canon);
 
-  const root = options.root ?? process.env.NORTHSTAR_ROOT ?? process.cwd();
+  const root = options.root ?? projectRoot();
   const data = () => options.data ?? getData();
   registerCore(server, root, canon);
   registerResearch(server, data);
@@ -79,7 +80,7 @@ export function createCommentsServer(
       ],
     }),
   );
-  const root = options.root ?? process.env.NORTHSTAR_ROOT ?? process.cwd();
+  const root = options.root ?? projectRoot();
   registerComments(server, store, broker, root, canon);
   return server;
 }
