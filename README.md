@@ -311,6 +311,38 @@ are saved and queued, and the next `northstar listen` returns them at once. The 
 never writes into a terminal, and the comment text only ever reaches the assistant
 through the saved store. It works even before you have added a comment.
 
+### Upgrading from 2.6 or older
+
+Version 2.7 removed `northstar run`, so a `claude` or `codex` command that still goes
+through it fails with `unknown command: run` or a missing `@lydell/node-pty` package. That
+wrapper was added by `northstar shell install` or by `northstar install` on 2.6 and older.
+
+Update the package, then run the install again. It removes the old wrapper block from
+`~/.zshrc` and `~/.bashrc` and asks before it changes anything:
+
+```sh
+npm install -g @pallandir/northstar@latest
+northstar install
+unset -f claude codex
+```
+
+The last line clears the two functions in the terminal you already have open. New
+terminals do not need it.
+
+If `install` cannot run, remove the wrapper by hand. The first command deletes the block
+between the two Northstar markers in `~/.zshrc`, so check the file afterwards. Use
+`~/.bashrc` instead for bash:
+
+```sh
+sed -i '' '/# >>> northstar >>>/,/# <<< northstar <<</d' ~/.zshrc
+rm -rf ~/.northstar/shell
+unset -f claude codex
+```
+
+On Linux, drop the empty `''` after `-i`. `northstar doctor` reports a wrapper that is
+still there. `command claude` starts the real binary without the wrapper in the
+meantime.
+
 ### The resolve-comments prompt
 
 The server also registers an MCP prompt named `resolve-comments`. In Claude Code
