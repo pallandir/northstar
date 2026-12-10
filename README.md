@@ -313,25 +313,21 @@ through the saved store. It works even before you have added a comment.
 
 ### Upgrading from 2.6 or older
 
-Version 2.7 removed `northstar run`, so a `claude` or `codex` command that still goes
-through it fails with `unknown command: run` or a missing `@lydell/node-pty` package. That
-wrapper was added by `northstar shell install` or by `northstar install` on 2.6 and older.
+Version 2.7 removed `northstar run`. A `claude` or `codex` command from 2.6 that still goes
+through it used to fail with `unknown command: run`. Since 2.7.1 the first call removes
+the old wrapper from `~/.zshrc`, `~/.bashrc` and the shell function files, starts your
+assistant as usual and tells you to open a new terminal. Nothing else is needed.
 
-Update the package, then run the install again. It removes the old wrapper block from
-`~/.zshrc` and `~/.bashrc` and asks before it changes anything:
+Update the package to get it, then run the install to refresh everything else:
 
 ```sh
 npm install -g @pallandir/northstar@latest
 northstar install
-unset -f claude codex
 ```
 
-The last line clears the two functions in the terminal you already have open. New
-terminals do not need it.
-
-If `install` cannot run, remove the wrapper by hand. The first command deletes the block
-between the two Northstar markers in `~/.zshrc`, so check the file afterwards. Use
-`~/.bashrc` instead for bash:
+On 2.7.0 the wrapper fails. Remove it by hand, which deletes the block between the two
+Northstar markers, so check the file afterwards. Use `~/.bashrc` for bash, and drop the
+empty `''` after `-i` on Linux:
 
 ```sh
 sed -i '' '/# >>> northstar >>>/,/# <<< northstar <<</d' ~/.zshrc
@@ -339,9 +335,8 @@ rm -rf ~/.northstar/shell
 unset -f claude codex
 ```
 
-On Linux, drop the empty `''` after `-i`. `northstar doctor` reports a wrapper that is
-still there. `command claude` starts the real binary without the wrapper in the
-meantime.
+`northstar doctor` reports a wrapper that is still there, and `command claude` starts the
+real binary without it.
 
 ### The resolve-comments prompt
 
