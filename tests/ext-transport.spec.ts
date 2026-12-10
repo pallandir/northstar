@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isLocalUrl, originOf } from "../extensions/core/src/lib/origins.js";
+import {
+  isLocalFile,
+  isLocalHtmlFile,
+  isLocalUrl,
+  originOf,
+} from "../extensions/core/src/lib/origins.js";
 import { type HostCall, HostFailure, installFakeHost, missingHost } from "./ext-native-host.js";
 
 describe("originOf", () => {
@@ -10,6 +15,27 @@ describe("originOf", () => {
 
   it("keeps the host and port for web pages", () => {
     expect(originOf("http://localhost:3000/x?y=1")).toBe("http://localhost:3000");
+  });
+});
+
+describe("local files", () => {
+  it.each([
+    ["file:///Users/me/site/index.html", true],
+    ["file:///Users/me/site/page.HTM?x=1#top", true],
+    ["file:///Users/me/site/page.xhtml", true],
+    ["file:///Users/me/site/", false],
+    ["file:///Users/me/.ssh/id_rsa", false],
+    ["file:///Users/me/site/report.pdf", false],
+    ["file:///Users/me/site/index.html.txt", false],
+    ["http://localhost:3000/index.html", false],
+  ])("allows only html documents: %s", (url, expected) => {
+    expect(isLocalHtmlFile(url)).toBe(expected);
+  });
+
+  it("tells a file url from a web url and survives a malformed one", () => {
+    expect(isLocalFile("file:///a/b.html")).toBe(true);
+    expect(isLocalFile("https://example.com/a.html")).toBe(false);
+    expect(isLocalFile("not a url")).toBe(false);
   });
 });
 

@@ -1,6 +1,12 @@
 import { browser } from "./lib/browser.js";
 import { createLock } from "./lib/lock.js";
-import { LOOPBACK_MATCHES, isLocalUrl, originOf } from "./lib/origins.js";
+import {
+  LOOPBACK_MATCHES,
+  isLocalFile,
+  isLocalHtmlFile,
+  isLocalUrl,
+  originOf,
+} from "./lib/origins.js";
 import { status as fetchStatus } from "./lib/transport.js";
 import type { Message, QueueStatus } from "./messages.js";
 import { installProbe } from "./probe/probe-script.js";
@@ -154,7 +160,7 @@ function isFileAccessAllowed(): Promise<boolean> {
 }
 
 async function fileAccessMissing(url: string | undefined): Promise<boolean> {
-  return Boolean(url?.startsWith("file:")) && !(await isFileAccessAllowed());
+  return url !== undefined && isLocalFile(url) && !(await isFileAccessAllowed());
 }
 
 async function turnOn(
@@ -163,6 +169,16 @@ async function turnOn(
   contentScript: string,
 ): Promise<void> {
   const origin = url === undefined ? null : originOf(url);
+  if (url !== undefined && isLocalFile(url) && !isLocalHtmlFile(url)) {
+    await markFailed(
+      tabId,
+      origin,
+      "failed",
+      "!",
+      "Northstar only runs on local .html files, not on folders or other file types.",
+    );
+    return;
+  }
   if (await fileAccessMissing(url)) {
     await markFailed(
       tabId,
@@ -226,6 +242,16 @@ export function createActivation(contentScript: string) {
   async function reinject(tabId: number, state: TabState): Promise<void> {
     const tab = await browser.tabs.get(tabId);
     const origin = tab.url === undefined ? null : originOf(tab.url);
+    if (tab.url !== undefined && isLocalFile(tab.url)) {
+      await markFailed(
+        tabId,
+        origin,
+        "paused",
+        "!",
+        "Northstar paused when the file reloaded. Click the icon to restore it.",
+      );
+      return;
+    }
     if (origin !== null && state.origin !== null && origin !== state.origin) {
       await updateState(tabId, null);
       await browser.action.setBadgeText({ tabId, text: "" });

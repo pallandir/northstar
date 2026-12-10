@@ -16,6 +16,20 @@ export function isLocalUrl(url: string): boolean {
   );
 }
 
+const HTML_DOCUMENT = /\.(?:html?|xhtml)$/i;
+
+export function isLocalFile(url: string): boolean {
+  try {
+    return new URL(url).protocol === "file:";
+  } catch {
+    return false;
+  }
+}
+
+export function isLocalHtmlFile(url: string): boolean {
+  return isLocalFile(url) && HTML_DOCUMENT.test(new URL(url).pathname);
+}
+
 export function originOf(url: string): string {
   const parsed = new URL(url);
   if (parsed.protocol === "file:") return `file://${parsed.pathname}`;

@@ -34,6 +34,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - **Delete all comments** moved from the toolbar to a footer in the comments panel.
+- On local files, Northstar runs only on `.html`, `.htm` and `.xhtml` documents and says so
+  for folders, text files and PDFs. It stops when the file reloads, so each file needs a
+  new click on the icon. It is bound to that one file.
 
 ## [2.7.1] - 2026-12-10
 
