@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-10
+
+### Fixed
+
+- A `claude` or `codex` wrapper left by 2.6 or older no longer fails with
+  `unknown command: run`. The first call removes the wrapper from your shell files, starts
+  your assistant with the same arguments and exit code, and asks you to open a new terminal.
+
 ## [2.7.0] - 2026-11-27
 
 ### Added

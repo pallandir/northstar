@@ -311,6 +311,33 @@ are saved and queued, and the next `northstar listen` returns them at once. The 
 never writes into a terminal, and the comment text only ever reaches the assistant
 through the saved store. It works even before you have added a comment.
 
+### Upgrading from 2.6 or older
+
+Version 2.7 removed `northstar run`. A `claude` or `codex` command from 2.6 that still goes
+through it used to fail with `unknown command: run`. Since 2.7.1 the first call removes
+the old wrapper from `~/.zshrc`, `~/.bashrc` and the shell function files, starts your
+assistant as usual and tells you to open a new terminal. Nothing else is needed.
+
+Update the package to get it, then run the install to refresh everything else:
+
+```sh
+npm install -g @pallandir/northstar@latest
+northstar install
+```
+
+On 2.7.0 the wrapper fails. Remove it by hand, which deletes the block between the two
+Northstar markers, so check the file afterwards. Use `~/.bashrc` for bash, and drop the
+empty `''` after `-i` on Linux:
+
+```sh
+sed -i '' '/# >>> northstar >>>/,/# <<< northstar <<</d' ~/.zshrc
+rm -rf ~/.northstar/shell
+unset -f claude codex
+```
+
+`northstar doctor` reports a wrapper that is still there, and `command claude` starts the
+real binary without it.
+
 ### The resolve-comments prompt
 
 The server also registers an MCP prompt named `resolve-comments`. In Claude Code

@@ -1,0 +1,22 @@
+name: Main from develop
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  head-is-develop:
+    name: head is develop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse any branch but develop
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ]; then
+            echo "main only takes develop, this pull request comes from $HEAD_REF. Retarget it to develop." >&2
+            exit 1
+          fi
