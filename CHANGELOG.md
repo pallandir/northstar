@@ -6,6 +6,35 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-10
+
+### Fixed
+
+- Northstar now works on HTML files opened from disk. The manifest never asked for
+  `file:///*`, so Chrome did not offer the Allow access to file URLs switch and every
+  injection on a `file://` page failed. The toolbar now says to turn that switch on when it
+  is off, and the handoff file is named after the page instead of being left blank. Chrome
+  asks existing users to accept the new permission before the update is enabled.
+- Bold, italic, underline and strikethrough in the Text tab apply to the whole text when
+  nothing is selected, instead of asking for new text first.
+- The Text tab starts with the bold, italic, underline and strikethrough the page already
+  gives the element, so clicking Bold on a bold heading removes it. The assistant is told
+  which styles the new text must not keep.
+
+### Added
+
+- A **Remove** tab in the comment popup. Saving it asks your assistant to remove the picked
+  element, with no typing needed.
+- The **Text** tab is now a rich text editor built on Tiptap. It has bold, italic, underline
+  and strikethrough buttons, Enter adds a new line, Cmd or Ctrl+Enter saves, and the page
+  shows every change live. Formatted text reaches the assistant as HTML.
+- A text size dropdown in the Text tab. A px and rem switch sits at the top of the menu, the
+  sizes are listed below it, and the size applies to the selection or to the whole text.
+
+### Changed
+
+- **Delete all comments** moved from the toolbar to a footer in the comments panel.
+
 ## [2.7.1] - 2026-12-10
 
 ### Fixed

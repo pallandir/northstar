@@ -853,6 +853,13 @@
   height: 16px;
 }
 
+.ns-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--ns-s2) var(--ns-s3);
+  border-top: 1px solid var(--ns-line);
+}
+
 .ns-drawer-list {
   flex: 1;
   min-height: 0;

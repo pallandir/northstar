@@ -5,7 +5,8 @@ import {
 } from "../extensions/core/src/content/inspector.js";
 
 const teardowns: Array<() => void> = [];
-afterEach(() => {
+afterEach(async () => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   for (const fn of teardowns.splice(0)) fn();
 });
 
@@ -28,18 +29,38 @@ function tabButton(panel: HTMLElement, label: string): HTMLButtonElement {
   return btn;
 }
 
+function typeInEditor(panel: HTMLElement, html: string): void {
+  const dom = must(panel.querySelector<HTMLElement>(".ProseMirror")) as unknown as {
+    editor: { commands: { setContent: (content: string) => boolean } };
+  };
+  dom.editor.commands.setContent(`<p>${html}</p>`);
+}
+
 function saveButton(panel: HTMLElement): HTMLButtonElement {
   return must(panel.querySelector<HTMLButtonElement>(".ns-btn--primary"));
 }
 
 describe("buildInspector", () => {
-  it("shows three tabs by default: Comment, Text, Colour", () => {
+  it("shows four tabs by default: Comment, Text, Colour, Remove", () => {
     const el = mount(document.createElement("div"));
     const { panel } = buildInspector(el, vi.fn(), vi.fn());
     const labels = Array.from(panel.querySelectorAll(".ns-inspector-tab")).map(
       (b) => b.textContent,
     );
-    expect(labels).toEqual(["Comment", "Text", "Colour"]);
+    expect(labels).toEqual(["Comment", "Text", "Colour", "Remove"]);
+  });
+
+  it("saves a remove request with a fixed prompt and no typing", async () => {
+    const el = mount(document.createElement("div"));
+    const onSubmit = vi.fn<(result: InspectorSubmission) => void>();
+    const { panel } = buildInspector(el, onSubmit, vi.fn());
+    tabButton(panel, "Remove").click();
+    saveButton(panel).click();
+    await Promise.resolve();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const [submission] = onSubmit.mock.calls[0];
+    expect(submission.operation).toEqual({ type: "remove", property: null, from: null, to: null });
+    expect(submission.comment).toMatch(/^Remove this element/);
   });
 
   it("hides the tab strip in editOnly mode", () => {
@@ -188,16 +209,17 @@ describe("buildInspector", () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it("saves a text change from the text field on Enter", () => {
+    it("saves a text change from the text editor on Cmd+Enter and keeps plain Enter for a new line", () => {
       const el = mount(document.createElement("button"));
       el.textContent = "New report";
       const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
       const { panel } = buildInspector(el, onSubmit, vi.fn());
       tabButton(panel, "Text").click();
-      const input = must(panel.querySelector<HTMLInputElement>('input[type="text"].ns-field'));
-      input.value = "Create report";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      press(input, {});
+      typeInEditor(panel, "Create report");
+      const editorDom = must(panel.querySelector<HTMLElement>(".ProseMirror"));
+      press(editorDom, {});
+      expect(onSubmit).not.toHaveBeenCalled();
+      press(editorDom, { metaKey: true });
       expect(onSubmit).toHaveBeenCalledOnce();
       expect(onSubmit.mock.calls[0][0].operation.type).toBe("text");
     });
@@ -210,17 +232,24 @@ describe("buildInspector", () => {
   });
 
   describe("text tab", () => {
+    const type = typeInEditor;
+
     it("live-applies to a leaf element as you type", () => {
       const el = mount(document.createElement("span"));
       el.textContent = "Submit";
       const { panel } = buildInspector(el, vi.fn(), vi.fn());
       tabButton(panel, "Text").click();
-      const input = must(
-        panel.querySelector<HTMLInputElement>('.ns-inspector-tab-body input[type="text"]'),
-      );
-      input.value = "Save changes";
-      input.dispatchEvent(new Event("input"));
+      type(panel, "Save changes");
       expect(el.textContent).toBe("Save changes");
+    });
+
+    it("previews bold and a new line on the page", () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      type(panel, "<strong>Welcome</strong><br>back");
+      expect(el.innerHTML).toBe("<strong>Welcome</strong><br>back");
     });
 
     it("reverts the live preview on cancel", () => {
@@ -229,28 +258,114 @@ describe("buildInspector", () => {
       const onCancel = vi.fn();
       const { panel } = buildInspector(el, vi.fn(), onCancel);
       tabButton(panel, "Text").click();
-      const input = must(
-        panel.querySelector<HTMLInputElement>('.ns-inspector-tab-body input[type="text"]'),
-      );
-      input.value = "Save changes";
-      input.dispatchEvent(new Event("input"));
+      type(panel, "Save changes");
       panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       expect(el.textContent).toBe("Submit");
       expect(onCancel).toHaveBeenCalledOnce();
     });
 
-    it("does not touch textContent for a non-leaf element, but still records the intended change", () => {
+    it("formats the whole text when nothing is selected", () => {
+      const el = mount(document.createElement("h1"));
+      el.textContent = "Create the life you love";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).click();
+      expect(el.innerHTML).toBe("<strong>Create the life you love</strong>");
+    });
+
+    it("starts bold when the page makes the element bold, and a second click removes it", async () => {
+      const el = mount(document.createElement("h1"));
+      el.style.fontWeight = "800";
+      el.textContent = "Create the life you love";
+      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      tabButton(panel, "Text").click();
+      const bold = must(panel.querySelector<HTMLButtonElement>(".ns-format--bold"));
+      expect(bold.getAttribute("aria-pressed")).toBe("true");
+      bold.click();
+      expect(bold.getAttribute("aria-pressed")).toBe("false");
+      expect(el.style.fontWeight).toBe("normal");
+      expect(el.innerHTML).toBe("Create the life you love");
+      saveButton(panel).click();
+      await Promise.resolve();
+      const [submission] = onSubmit.mock.calls[0];
+      expect(submission.comment).toBe(
+        'Change text from "Create the life you love" to this HTML: Create the life you love. Text outside <strong> must not be bold.',
+      );
+    });
+
+    it("puts the page's own bold back when the edit is cancelled", () => {
+      const el = mount(document.createElement("h1"));
+      el.style.fontWeight = "800";
+      el.textContent = "Create the life you love";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).click();
+      expect(el.style.fontWeight).toBe("normal");
+      panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(el.style.fontWeight).toBe("800");
+      expect(el.innerHTML).toBe("Create the life you love");
+    });
+
+    it("sets the text size from one dropdown with a px and rem switch", async () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome";
+      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      tabButton(panel, "Text").click();
+      const trigger = must(panel.querySelector<HTMLButtonElement>(".ns-size-trigger"));
+      const menu = must(panel.querySelector<HTMLElement>(".ns-size-menu"));
+      const option = (label: string) =>
+        must(
+          Array.from(panel.querySelectorAll<HTMLButtonElement>(".ns-size-option")).find(
+            (b) => b.textContent === label,
+          ),
+        );
+      expect(menu.hidden).toBe(true);
+      trigger.click();
+      expect(menu.hidden).toBe(false);
+      option("24px").click();
+      expect(menu.hidden).toBe(true);
+      expect(el.querySelector("span")?.style.fontSize).toBe("24px");
+      expect(trigger.textContent).toContain("24px");
+
+      trigger.click();
+      const remTab = must(
+        panel.querySelector<HTMLButtonElement>('.ns-size-units [data-unit="rem"]'),
+      );
+      remTab.click();
+      option("2rem").click();
+      expect(el.querySelector("span")?.style.fontSize).toBe("2rem");
+
+      saveButton(panel).click();
+      await Promise.resolve();
+      expect(onSubmit.mock.calls[0][0].comment).toContain("font-size: 2rem");
+    });
+
+    it("closes the size menu on Escape without cancelling the inspector", () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome";
+      const onCancel = vi.fn();
+      const { panel } = buildInspector(el, vi.fn(), onCancel);
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-size-trigger")).click();
+      const menu = must(panel.querySelector<HTMLElement>(".ns-size-menu"));
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.hidden).toBe(true);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it("keeps the editor and format buttons disabled for a non-leaf element", () => {
       const el = mount(document.createElement("div"));
       const child = document.createElement("span");
       child.textContent = "child";
       el.append(child);
-      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
-      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
       tabButton(panel, "Text").click();
-      const input = must(
-        panel.querySelector<HTMLInputElement>('.ns-inspector-tab-body input[type="text"]'),
+      expect(must(panel.querySelector(".ProseMirror")).getAttribute("contenteditable")).toBe(
+        "false",
       );
-      expect(input.disabled).toBe(true);
+      expect(must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).disabled).toBe(true);
     });
 
     it("submits nothing when the text is unchanged", () => {
@@ -266,22 +381,40 @@ describe("buildInspector", () => {
       expect(must(panel.querySelector(".ns-hint")).textContent).toBe("Type the new text first.");
     });
 
-    it("submits a text operation with from/to when changed", () => {
+    it("submits a text operation with from/to when changed", async () => {
       const el = mount(document.createElement("span"));
       el.textContent = "Submit";
       const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
       const { panel } = buildInspector(el, onSubmit, vi.fn());
       tabButton(panel, "Text").click();
-      const input = must(
-        panel.querySelector<HTMLInputElement>('.ns-inspector-tab-body input[type="text"]'),
-      );
-      input.value = "Save changes";
-      input.dispatchEvent(new Event("input"));
+      type(panel, "Save changes");
       saveButton(panel).click();
+      await Promise.resolve();
       expect(onSubmit).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: { type: "text", property: null, from: "Submit", to: "Save changes" },
         }),
+      );
+    });
+
+    it("sends formatted text and line breaks as HTML for the assistant", async () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome back";
+      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      tabButton(panel, "Text").click();
+      type(panel, "<strong>Welcome</strong><br>back");
+      saveButton(panel).click();
+      await Promise.resolve();
+      const [submission] = onSubmit.mock.calls[0];
+      expect(submission.operation).toEqual({
+        type: "text",
+        property: "html",
+        from: "Welcome back",
+        to: "<strong>Welcome</strong><br>back",
+      });
+      expect(submission.comment).toBe(
+        'Change text from "Welcome back" to this HTML: <strong>Welcome</strong><br>back',
       );
     });
   });
@@ -351,11 +484,7 @@ describe("buildInspector", () => {
       el.textContent = "Submit";
       const { panel } = buildInspector(el, vi.fn(), vi.fn());
       tabButton(panel, "Text").click();
-      const input = must(
-        panel.querySelector<HTMLInputElement>('.ns-inspector-tab-body input[type="text"]'),
-      );
-      input.value = "Changed";
-      input.dispatchEvent(new Event("input"));
+      typeInEditor(panel, "Changed");
       expect(el.textContent).toBe("Changed");
       tabButton(panel, "Comment").click();
       expect(el.textContent).toBe("Submit");

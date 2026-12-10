@@ -18,5 +18,6 @@ export function isLocalUrl(url: string): boolean {
 
 export function originOf(url: string): string {
   const parsed = new URL(url);
+  if (parsed.protocol === "file:") return `file://${parsed.pathname}`;
   return `${parsed.protocol}//${parsed.host}`;
 }

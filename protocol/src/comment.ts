@@ -80,7 +80,7 @@ export const resolutionSchema = z
   .strict();
 export type Resolution = z.infer<typeof resolutionSchema>;
 
-export const operationTypeSchema = z.enum(["comment", "style", "text"]);
+export const operationTypeSchema = z.enum(["comment", "style", "text", "remove"]);
 export type OperationType = z.infer<typeof operationTypeSchema>;
 
 export const sourceLocationSchema = z

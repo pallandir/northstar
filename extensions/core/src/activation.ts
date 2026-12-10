@@ -146,12 +146,33 @@ function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+function isFileAccessAllowed(): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const pending: unknown = browser.extension.isAllowedFileSchemeAccess(resolve);
+    if (pending instanceof Promise) pending.then(resolve, reject);
+  });
+}
+
+async function fileAccessMissing(url: string | undefined): Promise<boolean> {
+  return Boolean(url?.startsWith("file:")) && !(await isFileAccessAllowed());
+}
+
 async function turnOn(
   tabId: number,
   url: string | undefined,
   contentScript: string,
 ): Promise<void> {
   const origin = url === undefined ? null : originOf(url);
+  if (await fileAccessMissing(url)) {
+    await markFailed(
+      tabId,
+      origin,
+      "failed",
+      "!",
+      "Chrome blocks local files until you turn on Allow access to file URLs for Northstar in chrome://extensions. Then click the icon again.",
+    );
+    return;
+  }
   try {
     await injectOverlay(tabId, contentScript);
   } catch (err) {
