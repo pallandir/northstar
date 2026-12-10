@@ -16,6 +16,7 @@ const commands: Record<string, () => Promise<Command>> = {
   daemon: async () => (await import("./cli/daemon.js")).daemonCommand,
   "native-host": async () => (await import("./cli/native-host.js")).nativeHostCommand,
   config: async () => (await import("./cli/config.js")).configCommand,
+  run: async () => (await import("./cli/legacy-run.js")).legacyRun,
 };
 
 const USAGE = `northstar ${VERSION}

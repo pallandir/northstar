@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -279,4 +279,39 @@ test("syncing allowed extensions does nothing before the helper is installed", (
     platform: "darwin",
   });
   assert.equal(result?.status, "missing");
+});
+
+test("the old claude wrapper still works once, removes itself and starts the assistant", () => {
+  const home = temp();
+  const bin = temp();
+  const marker = join(home, "started");
+  writeFileSync(join(bin, "fakeagent"), `#!/bin/sh\necho "$@" > "${marker}"\nexit 7\n`, {
+    mode: 0o755,
+  });
+  mkdirSync(join(home, ".northstar/shell"), { recursive: true });
+  writeFileSync(join(home, ".northstar/shell/northstar.sh"), "function claude { :; }\n");
+  writeFileSync(
+    join(home, ".zshrc"),
+    "export A=1\n# >>> northstar >>>\n. ~/.northstar/shell/northstar.sh\n# <<< northstar <<<\nexport B=2\n",
+  );
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      join(import.meta.dirname, "../mcp/src/cli.ts"),
+      "run",
+      "fakeagent",
+      "--x",
+      "y",
+    ],
+    { env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" },
+  );
+
+  assert.equal(result.status, 7);
+  assert.match(result.stderr, /removed the old shell wrapper/);
+  assert.equal(readFileSync(marker, "utf8").trim(), "--x y");
+  assert.equal(readFileSync(join(home, ".zshrc"), "utf8"), "export A=1\nexport B=2\n");
+  assert.equal(existsSync(join(home, ".northstar/shell/northstar.sh")), false);
 });
