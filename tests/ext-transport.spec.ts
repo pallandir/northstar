@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isLocalUrl } from "../extensions/core/src/lib/origins.js";
+import { isLocalUrl, originOf } from "../extensions/core/src/lib/origins.js";
 import { type HostCall, HostFailure, installFakeHost, missingHost } from "./ext-native-host.js";
+
+describe("originOf", () => {
+  it("keeps one local file apart from another so activation never carries over", () => {
+    expect(originOf("file:///Users/me/a.html#top")).toBe("file:///Users/me/a.html");
+    expect(originOf("file:///Users/me/a.html")).not.toBe(originOf("file:///Users/me/b.html"));
+  });
+
+  it("keeps the host and port for web pages", () => {
+    expect(originOf("http://localhost:3000/x?y=1")).toBe("http://localhost:3000");
+  });
+});
 
 describe("isLocalUrl", () => {
   it.each([
