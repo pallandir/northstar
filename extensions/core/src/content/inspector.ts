@@ -366,6 +366,7 @@ function buildTextTab(el: HTMLElement): TabController {
     btn.addEventListener("mousedown", (event) => event.preventDefault());
     btn.addEventListener("click", () => {
       const chain = editor.chain().focus();
+      if (editor.state.selection.empty) chain.selectAll();
       if (key === "bold") chain.toggleBold().run();
       else if (key === "italic") chain.toggleItalic().run();
       else if (key === "underline") chain.toggleUnderline().run();

@@ -263,6 +263,15 @@ describe("buildInspector", () => {
       expect(onCancel).toHaveBeenCalledOnce();
     });
 
+    it("formats the whole text when nothing is selected", () => {
+      const el = mount(document.createElement("h1"));
+      el.textContent = "Create the life you love";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).click();
+      expect(el.innerHTML).toBe("<strong>Create the life you love</strong>");
+    });
+
     it("keeps the editor and format buttons disabled for a non-leaf element", () => {
       const el = mount(document.createElement("div"));
       const child = document.createElement("span");

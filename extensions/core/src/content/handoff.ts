@@ -89,7 +89,7 @@ function kindLabel(r: QueuedRequest): string {
 
 function safeHost(url: string): string {
   try {
-    return new URL(url).host.replace(/[:.]/g, "-");
+    return new URL(url).host.replace(/[:.]/g, "-") || "file";
   } catch {
     return "frontend";
   }

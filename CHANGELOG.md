@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Northstar now works on HTML files opened from disk. The manifest never asked for
+  `file:///*`, so Chrome did not offer the Allow access to file URLs switch and every
+  injection on a `file://` page failed. The toolbar now says to turn that switch on when it
+  is off, and the handoff file is named after the page instead of being left blank. Chrome
+  asks existing users to accept the new permission before the update is enabled.
+- Bold, italic, underline and strikethrough in the Text tab apply to the whole text when
+  nothing is selected, instead of asking for new text first.
+
 ### Added
 
 - A **Remove** tab in the comment popup. Saving it asks your assistant to remove the picked

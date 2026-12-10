@@ -24,6 +24,11 @@ function baseRequest(overrides: Partial<QueuedRequest> = {}): QueuedRequest {
 const DATA_URL = "data:image/png;base64,AAAA";
 
 describe("buildHandoffMarkdown", () => {
+  it("names a local html file as the source instead of leaving it blank", () => {
+    const md = buildHandoffMarkdown([baseRequest({ url: "file:///Users/me/site/index.html" })]);
+    expect(md).toContain("source: file\n");
+  });
+
   it("omits the image when attachScreenshot is false, even if a data url is present", () => {
     const md = buildHandoffMarkdown([
       baseRequest({ attachScreenshot: false, screenshotDataUrl: DATA_URL }),
