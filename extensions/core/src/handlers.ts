@@ -1,8 +1,8 @@
-import { isOn, logFailure, refreshTitle, turnOff } from "./activation.js";
+import { boundOrigin, isOn, logFailure, refreshTitle, turnOff } from "./activation.js";
 import { chooseProject, reportSources } from "./lib/bridge.js";
 import { captureRegion } from "./lib/capture.js";
 import { UserError, toFailure } from "./lib/errors.js";
-import { isLocalUrl, originOf } from "./lib/origins.js";
+import { isLocalFile, isLocalHtmlFile, isLocalUrl, originOf } from "./lib/origins.js";
 import { pagePins } from "./lib/pins.js";
 
 import {
@@ -66,7 +66,22 @@ function pageOnOrigin(tab: SenderTab, page: string): string {
   return page;
 }
 
+async function assertFileBound(sender: chrome.runtime.MessageSender): Promise<void> {
+  const tab = sender.tab;
+  if (tab?.id === undefined || tab.url === undefined || !isLocalFile(tab.url)) return;
+  if (!isLocalHtmlFile(tab.url) || (await boundOrigin(tab.id)) !== originOf(tab.url)) {
+    throw new UserError(
+      "Northstar is not turned on for this file.",
+      "Click the Northstar icon on this file to turn it on.",
+      "input",
+    );
+  }
+}
+
 async function dispatch(message: Message, sender: chrome.runtime.MessageSender): Promise<Response> {
+  if (message.type !== "sync-active" && message.type !== "deactivate") {
+    await assertFileBound(sender);
+  }
   switch (message.type) {
     case "set-active":
     case "refresh":

@@ -47,6 +47,11 @@ async function getTabState(tabId: number): Promise<TabState | null> {
   return (await readStates())[tabId] ?? null;
 }
 
+export async function boundOrigin(tabId: number): Promise<string | null> {
+  const state = await getTabState(tabId);
+  return state?.mode === "on" ? state.origin : null;
+}
+
 export async function isOn(tabId: number): Promise<boolean> {
   return (await getTabState(tabId))?.mode === "on";
 }
@@ -242,16 +247,6 @@ export function createActivation(contentScript: string) {
   async function reinject(tabId: number, state: TabState): Promise<void> {
     const tab = await browser.tabs.get(tabId);
     const origin = tab.url === undefined ? null : originOf(tab.url);
-    if (tab.url !== undefined && isLocalFile(tab.url)) {
-      await markFailed(
-        tabId,
-        origin,
-        "paused",
-        "!",
-        "Northstar paused when the file reloaded. Click the icon to restore it.",
-      );
-      return;
-    }
     if (origin !== null && state.origin !== null && origin !== state.origin) {
       await updateState(tabId, null);
       await browser.action.setBadgeText({ tabId, text: "" });

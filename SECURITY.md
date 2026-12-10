@@ -88,8 +88,9 @@ and to an assistant session that Northstar itself started.
   limits are in the extension. It does nothing on a `file://` page until you turn on
   Chrome's Allow access to file URLs switch for Northstar and click the icon. It then runs
   only on `.html`, `.htm` and `.xhtml` documents, never on folders, text files or PDFs. It is
-  bound to that one file, and it stops when the file reloads or you open another one, so a
-  new click is needed each time. The extension never fetches or reads a file URL itself.
+  bound to that one file, so opening another file turns it off and needs a new click. A
+  reload of the same file keeps it on. The background answers a file tab only while that exact file is the one turned on, so a
+  stale or different file gets a refusal. The extension never fetches or reads a file URL itself.
   It sees only the page you commented on. A downloaded HTML file is untrusted input, so
   its text reaches your assistant as data and never as an instruction, like any page.
 
