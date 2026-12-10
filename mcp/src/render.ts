@@ -115,8 +115,10 @@ export function render(c: Comment): string {
     lines.push(
       `operation: ${op.type} ${JSON.stringify(op.property)}: ${JSON.stringify(op.from)} -> ${JSON.stringify(op.to)}`,
     );
-  } else if (op.type === "text" && op.from !== null && op.to !== null) {
+  } else if (op.type === "text" && op.from !== null && op.to !== null && op.from !== op.to) {
     lines.push(`operation: ${op.type} ${JSON.stringify(op.from)} -> ${JSON.stringify(op.to)}`);
+  } else if (op.type === "remove") {
+    lines.push("operation: remove this element");
   }
 
   const locate = deriveLocate(c);

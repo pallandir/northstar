@@ -12,7 +12,7 @@ export interface Rect {
   h: number;
 }
 
-export type OperationType = "comment" | "style" | "text";
+export type OperationType = "comment" | "style" | "text" | "remove";
 
 export interface Operation {
   type: OperationType;

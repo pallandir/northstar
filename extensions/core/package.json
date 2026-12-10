@@ -11,6 +11,17 @@
   "dependencies": {
     "@material-symbols/svg-400": "^0.45.4",
     "@northstar/protocol": "*",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-bold": "^3.35.2",
+    "@tiptap/extension-document": "^3.35.2",
+    "@tiptap/extension-hard-break": "^3.35.2",
+    "@tiptap/extension-italic": "^3.35.2",
+    "@tiptap/extension-paragraph": "^3.35.2",
+    "@tiptap/extension-strike": "^3.35.2",
+    "@tiptap/extension-text": "^3.35.2",
+    "@tiptap/extension-underline": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
     "culori": "^4.0.2",
     "dom-accessibility-api": "^0.7.1"
   }

@@ -380,5 +380,6 @@ function problemNote(error: string, fix: string): HTMLElement {
 function kindLabel(pin: PinModel): string {
   if (pin.kind === "style") return "Style";
   if (pin.kind === "text") return "Text";
+  if (pin.kind === "remove") return "Remove";
   return "Comment";
 }

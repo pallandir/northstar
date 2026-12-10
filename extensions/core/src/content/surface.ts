@@ -1,7 +1,7 @@
 import { pageKey } from "@northstar/protocol";
 import { resolveXPath } from "../lib/xpath.js";
 import type { PinModel } from "../messages.js";
-import { ICON_COLOR, ICON_TEXT, ICON_WARNING, icon } from "./icons.js";
+import { ICON_COLOR, ICON_TEXT, ICON_TRASH, ICON_WARNING, icon } from "./icons.js";
 import {
   type InspectorHandle,
   type InspectorOptions,
@@ -554,6 +554,7 @@ function placeBox(box: HTMLElement, rect: DOMRect): void {
 function glyph(kind: PinModel["kind"]): SVGSVGElement | null {
   if (kind === "style") return icon(ICON_COLOR, "ns-pin-glyph");
   if (kind === "text") return icon(ICON_TEXT, "ns-pin-glyph");
+  if (kind === "remove") return icon(ICON_TRASH, "ns-pin-glyph");
   return null;
 }
 

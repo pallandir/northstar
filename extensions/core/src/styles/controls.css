@@ -227,3 +227,73 @@
   outline: none;
   box-shadow: 0 0 0 3px var(--ns-accent-ring);
 }
+
+.ns-format-bar {
+  display: flex;
+  gap: var(--ns-s2);
+  margin-bottom: var(--ns-s2);
+}
+.ns-format {
+  width: var(--ns-control-h);
+  padding: 0;
+}
+.ns-format:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ns-format[aria-pressed="true"] {
+  background: var(--ns-bg-press);
+  border-color: var(--ns-line-strong);
+}
+.ns-format--bold {
+  font-weight: 700;
+}
+.ns-format--italic {
+  font-style: italic;
+}
+.ns-format--underline {
+  text-decoration: underline;
+}
+.ns-format--strike {
+  text-decoration: line-through;
+}
+
+.ns-editor .ProseMirror {
+  min-height: 72px;
+  max-height: 200px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-radius-control);
+  background: var(--ns-bg);
+  color: var(--ns-text);
+  font-size: var(--ns-fs-base);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  outline: none;
+  transition: border-color var(--ns-dur-state) var(--ns-ease), box-shadow var(--ns-dur-state)
+    var(--ns-ease);
+}
+.ns-editor .ProseMirror p {
+  margin: 0;
+}
+.ns-editor .ProseMirror:hover {
+  border-color: var(--ns-line-strong);
+}
+.ns-editor .ProseMirror:focus {
+  border-color: var(--ns-accent);
+  box-shadow: 0 0 0 3px var(--ns-accent-ring);
+}
+.ns-editor .ProseMirror[contenteditable="false"] {
+  background: var(--ns-bg-sunken);
+  color: var(--ns-text-faint);
+  cursor: not-allowed;
+}
+
+.ns-note {
+  margin: var(--ns-s2) 0 0;
+  font-size: var(--ns-fs-sm);
+  color: var(--ns-text-muted);
+}

@@ -1,8 +1,18 @@
+import { Editor } from "@tiptap/core";
+import Bold from "@tiptap/extension-bold";
+import Document from "@tiptap/extension-document";
+import HardBreak from "@tiptap/extension-hard-break";
+import Italic from "@tiptap/extension-italic";
+import Paragraph from "@tiptap/extension-paragraph";
+import Strike from "@tiptap/extension-strike";
+import Text from "@tiptap/extension-text";
+import Underline from "@tiptap/extension-underline";
+import { UndoRedo } from "@tiptap/extensions";
 import { formatColor, sameColor, samplePageColors, toHex } from "../lib/color.js";
 import type { Operation } from "../types.js";
 import { buildColorPicker } from "./color-picker.js";
 
-type InspectorTabId = "comment" | "text" | "color";
+type InspectorTabId = "comment" | "text" | "color" | "remove";
 
 export interface InspectorSubmission {
   comment: string;
@@ -33,9 +43,26 @@ interface TabController {
   deactivate: () => void;
   hasContent: () => boolean;
   collect: () => { comment: string; operation: Operation } | null;
+  hint?: string;
+  destroy?: () => void;
 }
 
 const COMMENT_MAX_LENGTH = 4000;
+const FORMATS = [
+  { key: "bold", label: "B", name: "Bold" },
+  { key: "italic", label: "I", name: "Italic" },
+  { key: "underline", label: "U", name: "Underline" },
+  { key: "strike", label: "S", name: "Strikethrough" },
+] as const;
+
+const LineBreak = HardBreak.extend({
+  addKeyboardShortcuts() {
+    return { Enter: () => this.editor.commands.setHardBreak() };
+  },
+});
+
+const REMOVE_PROMPT =
+  "Remove this element from the page, along with any code, styles or assets only it uses.";
 const DEFAULT_HINT = "Enter saves, Esc cancels";
 
 const COLOR_PROPERTIES = [
@@ -67,7 +94,10 @@ export function buildInspector(
   const commentTab = buildCommentTab(opts.initialText);
   const textTab = buildTextTab(el);
   const colorTab = buildColorTab(el);
-  const tabs: TabController[] = opts.editOnly ? [commentTab] : [commentTab, textTab, colorTab];
+  const removeTab = buildRemoveTab();
+  const tabs: TabController[] = opts.editOnly
+    ? [commentTab]
+    : [commentTab, textTab, colorTab, removeTab];
 
   let active: TabController = tabs[0];
 
@@ -86,6 +116,7 @@ export function buildInspector(
     }
     bodyHost.replaceChildren(next.body);
     next.activate();
+    resetHint();
   }
 
   if (!opts.editOnly) {
@@ -108,7 +139,6 @@ export function buildInspector(
   }
 
   panel.append(bodyHost);
-  selectTab(active);
 
   const footer = document.createElement("div");
   footer.className = "ns-inspector-footer";
@@ -133,7 +163,7 @@ export function buildInspector(
   hint.setAttribute("role", "status");
   hint.title = "Shift+Enter adds a new line";
   const resetHint = () => {
-    hint.textContent = DEFAULT_HINT;
+    hint.textContent = active.hint ?? DEFAULT_HINT;
     hint.classList.remove("ns-hint--error");
   };
   const showHint = (message: string) => {
@@ -141,6 +171,7 @@ export function buildInspector(
     hint.classList.add("ns-hint--error");
   };
   resetHint();
+  selectTab(active);
   panel.addEventListener("input", () => {
     if (!busy) resetHint();
   });
@@ -151,7 +182,10 @@ export function buildInspector(
   const cancel = () => {
     if (cancelled || busy) return;
     cancelled = true;
-    for (const tab of tabs) tab.deactivate();
+    for (const tab of tabs) {
+      tab.deactivate();
+      tab.destroy?.();
+    }
     onCancel();
   };
 
@@ -162,7 +196,10 @@ export function buildInspector(
     del.textContent = "Delete";
     del.addEventListener("click", () => {
       cancelled = true;
-      for (const tab of tabs) tab.deactivate();
+      for (const tab of tabs) {
+        tab.deactivate();
+        tab.destroy?.();
+      }
       opts.onDelete?.();
     });
     actions.append(del);
@@ -196,6 +233,7 @@ export function buildInspector(
     try {
       await onSubmit({ ...collected, planFirst, attachScreenshot });
       cancelled = true;
+      for (const tab of tabs) tab.destroy?.();
     } catch (err) {
       showHint(failureMessage(err));
       busy = false;
@@ -266,6 +304,19 @@ function buildCommentTab(initialText?: string): TabController {
   };
 }
 
+const htmlParser = new DOMParser();
+
+function inlineNodes(html: string): Node[] {
+  const paragraph = htmlParser.parseFromString(html, "text/html").body.firstElementChild;
+  return paragraph ? Array.from(paragraph.childNodes) : [];
+}
+
+function inlineHtml(editor: Editor): string {
+  const holder = document.createElement("div");
+  holder.append(...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)));
+  return holder.innerHTML;
+}
+
 function buildTextTab(el: HTMLElement): TabController {
   const body = document.createElement("div");
   body.className = "ns-inspector-tab-body";
@@ -274,29 +325,73 @@ function buildTextTab(el: HTMLElement): TabController {
   const originalNodes = Array.from(el.childNodes).map((node) => node.cloneNode(true));
   const from = (el.textContent ?? "").trim();
 
-  const current = document.createElement("div");
-  current.className = "ns-inspector-current-text";
-  current.textContent = from || "(empty)";
+  const bar = document.createElement("div");
+  bar.className = "ns-format-bar";
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", "Format the selected text");
 
-  const input = document.createElement("input");
-  input.type = "text";
-  input.className = "ns-field";
-  input.value = from;
-  input.placeholder = "New text";
+  const host = document.createElement("div");
+  host.className = "ns-editor";
   if (!isLeaf) {
-    input.disabled = true;
-    input.title = "This element has child elements, so its text cannot be previewed live";
+    host.title = "This element has child elements, so its text cannot be previewed live";
   }
 
+  const editor = new Editor({
+    element: host,
+    injectCSS: false,
+    editable: isLeaf,
+    content: `<p>${el.innerHTML}</p>`,
+    extensions: [
+      Document.extend({ content: "paragraph" }),
+      Paragraph,
+      Text,
+      Bold,
+      Italic,
+      Underline,
+      Strike,
+      LineBreak,
+      UndoRedo,
+    ],
+  });
+  const initial = inlineHtml(editor);
+
+  const buttons = FORMATS.map(({ key, label, name }) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `ns-btn ns-format ns-format--${key}`;
+    btn.textContent = label;
+    btn.title = name;
+    btn.setAttribute("aria-label", name);
+    btn.disabled = !isLeaf;
+    btn.addEventListener("mousedown", (event) => event.preventDefault());
+    btn.addEventListener("click", () => {
+      const chain = editor.chain().focus();
+      if (key === "bold") chain.toggleBold().run();
+      else if (key === "italic") chain.toggleItalic().run();
+      else if (key === "underline") chain.toggleUnderline().run();
+      else chain.toggleStrike().run();
+    });
+    bar.append(btn);
+    return { key, btn };
+  });
+
   let applied = false;
+  const syncButtons = () => {
+    for (const { key, btn } of buttons)
+      btn.setAttribute("aria-pressed", String(editor.isActive(key)));
+  };
   const apply = () => {
     if (!isLeaf) return;
-    el.textContent = input.value;
+    el.replaceChildren(
+      ...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)),
+    );
     applied = true;
   };
-  input.addEventListener("input", apply);
+  editor.on("update", apply);
+  editor.on("transaction", syncButtons);
+  syncButtons();
 
-  body.append(current, input);
+  body.append(bar, host);
 
   const revert = () => {
     if (!applied) return;
@@ -304,32 +399,63 @@ function buildTextTab(el: HTMLElement): TabController {
     applied = false;
   };
 
-  const changedText = () => {
-    const to = input.value.trim();
-    return to && to !== from ? to : null;
+  const changedHtml = () => {
+    const to = inlineHtml(editor);
+    return to !== initial && editor.getText({ blockSeparator: "\n" }).trim() !== "" ? to : null;
   };
 
   return {
     id: "text",
     label: "Text",
     body,
+    hint: "Enter adds a line, Cmd or Ctrl+Enter saves",
     activate: () => {
-      if (changedText() !== null && !applied) apply();
-      input.focus();
+      if (changedHtml() !== null && !applied) apply();
+      if (isLeaf) editor.commands.focus("end");
     },
     deactivate: revert,
-    hasContent: () => isLeaf && changedText() !== null,
+    hasContent: () => isLeaf && changedHtml() !== null,
     collect: () => {
-      const to = changedText();
+      const to = changedHtml();
       if (to === null) {
         revert();
         return null;
       }
+      const plain = !to.includes("<");
+      const target = plain ? `"${to}"` : `this HTML: ${to}`;
       return {
-        comment: from ? `Change text from "${from}" to "${to}"` : `Set text to "${to}"`,
-        operation: { type: "text", property: null, from, to },
+        comment: from ? `Change text from "${from}" to ${target}` : `Set text to ${target}`,
+        operation: { type: "text", property: plain ? null : "html", from, to },
       };
     },
+    destroy: () => editor.destroy(),
+  };
+}
+
+function buildRemoveTab(): TabController {
+  const body = document.createElement("div");
+  body.className = "ns-inspector-tab-body";
+  const note = document.createElement("p");
+  note.className = "ns-note";
+  note.textContent = "Save to ask your AI assistant to remove this element.";
+  body.append(note);
+
+  let selected = false;
+  return {
+    id: "remove",
+    label: "Remove",
+    body,
+    activate: () => {
+      selected = true;
+    },
+    deactivate: () => {
+      selected = false;
+    },
+    hasContent: () => selected,
+    collect: () => ({
+      comment: REMOVE_PROMPT,
+      operation: { type: "remove", property: null, from: null, to: null },
+    }),
   };
 }
 

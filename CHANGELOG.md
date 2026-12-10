@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A **Remove** tab in the comment popup. Saving it asks your assistant to remove the picked
+  element, with no typing needed.
+- The **Text** tab is now a rich text editor built on Tiptap. It has bold, italic, underline
+  and strikethrough buttons, Enter adds a new line, Cmd or Ctrl+Enter saves, and the page
+  shows every change live. Formatted text reaches the assistant as HTML.
+
 ## [2.7.1] - 2026-12-10
 
 ### Fixed
