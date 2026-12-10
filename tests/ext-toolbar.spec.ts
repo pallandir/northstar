@@ -31,7 +31,6 @@ function handlers(overrides: Partial<ToolbarHandlers> = {}): ToolbarHandlers {
     onComments: vi.fn(),
     onSend: vi.fn(),
     onHandoff: vi.fn(),
-    onReset: vi.fn(),
     onTogglePick: vi.fn(),
     onDeactivate: vi.fn(),
     onChooseProject: vi.fn(),
@@ -357,13 +356,13 @@ describe("Toolbar deactivate", () => {
     expect(onDeactivate).toHaveBeenCalledOnce();
   });
 
-  it("sits last, after a separator, so it is not hit by accident next to Delete all", () => {
+  it("sits last, after a separator, apart from the other actions", () => {
     new Toolbar(fakeSurface(), handlers());
     const root = document.querySelector(".ns-toolbar") as HTMLElement;
     const children = Array.from(root.children);
     expect(children.at(-1)).toBe(buttonByTip("Deactivate Northstar"));
     expect(children.at(-2)?.classList.contains("ns-sep")).toBe(true);
-    expect(children.at(-3)).toBe(buttonByTip("Delete all comments"));
+    expect(children.at(-3)).toBe(buttonByTip("Markdown file"));
   });
 });
 
@@ -372,7 +371,7 @@ describe("Toolbar tooltips", () => {
     const toolbar = new Toolbar(fakeSurface(), handlers());
     toolbar.render(state({ status: reachableStatus() }));
     const controls = document.querySelectorAll<HTMLElement>(".ns-toolbar > button, .ns-grip");
-    expect(controls.length).toBe(7);
+    expect(controls.length).toBe(6);
     for (const control of controls) {
       expect(control.dataset.tip?.length ?? 0, control.className).toBeGreaterThan(8);
       if (control.classList.contains("ns-action--icon") || control.classList.contains("ns-grip")) {
@@ -381,10 +380,9 @@ describe("Toolbar tooltips", () => {
     }
   });
 
-  it("names the destructive and the plain actions clearly", () => {
+  it("names the plain actions clearly", () => {
     new Toolbar(fakeSurface(), handlers());
     expect(tipOf(".ns-grip")).toBe("Drag to move the toolbar");
-    expect(buttonByTip("Delete all comments").dataset.tip).toBe("Delete all comments");
     expect(buttonByTip("Markdown file").dataset.tip).toBe(
       "Download this page's unsent comments as a Markdown file",
     );

@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
   asks existing users to accept the new permission before the update is enabled.
 - Bold, italic, underline and strikethrough in the Text tab apply to the whole text when
   nothing is selected, instead of asking for new text first.
+- The Text tab starts with the bold, italic, underline and strikethrough the page already
+  gives the element, so clicking Bold on a bold heading removes it. The assistant is told
+  which styles the new text must not keep.
 
 ### Added
 
@@ -23,6 +26,10 @@ All notable changes to this project are documented here. The format follows
 - The **Text** tab is now a rich text editor built on Tiptap. It has bold, italic, underline
   and strikethrough buttons, Enter adds a new line, Cmd or Ctrl+Enter saves, and the page
   shows every change live. Formatted text reaches the assistant as HTML.
+
+### Changed
+
+- **Delete all comments** moved from the toolbar to a footer in the comments panel.
 
 ## [2.7.1] - 2026-12-10
 

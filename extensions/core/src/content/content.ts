@@ -208,7 +208,6 @@ function init(): Instance {
         onComments: toggleDrawer,
         onSend: () => void run(handleSend),
         onHandoff: () => void run(handleHandoff),
-        onReset: handleReset,
         onTogglePick: () => setPicking(!st.picking),
         onDeactivate: () => void run(() => call({ type: "deactivate" }).then(() => undefined)),
         onChooseProject: (root) =>
@@ -225,6 +224,7 @@ function init(): Instance {
         onRevert: (key) => void run(() => handleRevert(key)),
         onHoverComment: (key) => surface.focusPin(key),
         onDismissNotice: (id) => void run(() => handleDismissNotice(id)),
+        onReset: handleReset,
       });
       tracker.check();
       void run(refresh);

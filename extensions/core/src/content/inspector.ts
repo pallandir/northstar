@@ -55,6 +55,45 @@ const FORMATS = [
   { key: "strike", label: "S", name: "Strikethrough" },
 ] as const;
 
+interface NativeFormat {
+  tag: string;
+  word: string;
+  style: "fontWeight" | "fontStyle" | "textDecorationLine";
+  neutral: string;
+  present: (cs: CSSStyleDeclaration) => boolean;
+}
+
+const NATIVE_FORMATS: NativeFormat[] = [
+  {
+    tag: "strong",
+    word: "bold",
+    style: "fontWeight",
+    neutral: "normal",
+    present: (cs) => cs.fontWeight === "bold" || Number(cs.fontWeight) >= 600,
+  },
+  {
+    tag: "em",
+    word: "italic",
+    style: "fontStyle",
+    neutral: "normal",
+    present: (cs) => cs.fontStyle === "italic" || cs.fontStyle === "oblique",
+  },
+  {
+    tag: "u",
+    word: "underlined",
+    style: "textDecorationLine",
+    neutral: "none",
+    present: (cs) => cs.textDecorationLine.includes("underline"),
+  },
+  {
+    tag: "s",
+    word: "struck through",
+    style: "textDecorationLine",
+    neutral: "none",
+    present: (cs) => cs.textDecorationLine.includes("line-through"),
+  },
+];
+
 const LineBreak = HardBreak.extend({
   addKeyboardShortcuts() {
     return { Enter: () => this.editor.commands.setHardBreak() };
@@ -336,11 +375,20 @@ function buildTextTab(el: HTMLElement): TabController {
     host.title = "This element has child elements, so its text cannot be previewed live";
   }
 
+  const computed = getComputedStyle(el);
+  const natives = NATIVE_FORMATS.filter((format) => format.present(computed));
+  const opening = natives.map((format) => `<${format.tag}>`).join("");
+  const closing = [...natives]
+    .reverse()
+    .map((format) => `</${format.tag}>`)
+    .join("");
+  const originalStyles = new Map(natives.map((format) => [format.style, el.style[format.style]]));
+
   const editor = new Editor({
     element: host,
     injectCSS: false,
     editable: isLeaf,
-    content: `<p>${el.innerHTML}</p>`,
+    content: `<p>${opening}${el.innerHTML}${closing}</p>`,
     extensions: [
       Document.extend({ content: "paragraph" }),
       Paragraph,
@@ -383,6 +431,7 @@ function buildTextTab(el: HTMLElement): TabController {
   };
   const apply = () => {
     if (!isLeaf) return;
+    for (const format of natives) el.style[format.style] = format.neutral;
     el.replaceChildren(
       ...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)),
     );
@@ -397,6 +446,7 @@ function buildTextTab(el: HTMLElement): TabController {
   const revert = () => {
     if (!applied) return;
     el.replaceChildren(...originalNodes.map((node) => node.cloneNode(true)));
+    for (const [style, value] of originalStyles) el.style[style] = value;
     applied = false;
   };
 
@@ -422,10 +472,13 @@ function buildTextTab(el: HTMLElement): TabController {
         revert();
         return null;
       }
-      const plain = !to.includes("<");
+      const plain = !to.includes("<") && natives.length === 0;
       const target = plain ? `"${to}"` : `this HTML: ${to}`;
+      const defaults = natives
+        .map((format) => ` Text outside <${format.tag}> must not be ${format.word}.`)
+        .join("");
       return {
-        comment: from ? `Change text from "${from}" to ${target}` : `Set text to ${target}`,
+        comment: `${from ? `Change text from "${from}" to ${target}` : `Set text to ${target}`}${defaults && `.${defaults}`}`,
         operation: { type: "text", property: plain ? null : "html", from, to },
       };
     },

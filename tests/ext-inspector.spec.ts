@@ -272,6 +272,40 @@ describe("buildInspector", () => {
       expect(el.innerHTML).toBe("<strong>Create the life you love</strong>");
     });
 
+    it("starts bold when the page makes the element bold, and a second click removes it", async () => {
+      const el = mount(document.createElement("h1"));
+      el.style.fontWeight = "800";
+      el.textContent = "Create the life you love";
+      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      tabButton(panel, "Text").click();
+      const bold = must(panel.querySelector<HTMLButtonElement>(".ns-format--bold"));
+      expect(bold.getAttribute("aria-pressed")).toBe("true");
+      bold.click();
+      expect(bold.getAttribute("aria-pressed")).toBe("false");
+      expect(el.style.fontWeight).toBe("normal");
+      expect(el.innerHTML).toBe("Create the life you love");
+      saveButton(panel).click();
+      await Promise.resolve();
+      const [submission] = onSubmit.mock.calls[0];
+      expect(submission.comment).toBe(
+        'Change text from "Create the life you love" to this HTML: Create the life you love. Text outside <strong> must not be bold.',
+      );
+    });
+
+    it("puts the page's own bold back when the edit is cancelled", () => {
+      const el = mount(document.createElement("h1"));
+      el.style.fontWeight = "800";
+      el.textContent = "Create the life you love";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).click();
+      expect(el.style.fontWeight).toBe("normal");
+      panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(el.style.fontWeight).toBe("800");
+      expect(el.innerHTML).toBe("Create the life you love");
+    });
+
     it("keeps the editor and format buttons disabled for a non-leaf element", () => {
       const el = mount(document.createElement("div"));
       const child = document.createElement("span");

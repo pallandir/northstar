@@ -19,6 +19,7 @@ function handlers(overrides: Partial<DrawerHandlers> = {}): DrawerHandlers {
     onRevert: vi.fn(),
     onHoverComment: vi.fn(),
     onDismissNotice: vi.fn(),
+    onReset: vi.fn(),
     ...overrides,
   };
 }
@@ -60,6 +61,18 @@ describe("Drawer notices", () => {
     const dismiss = document.querySelector<HTMLButtonElement>(".ns-notice-dismiss");
     dismiss?.click();
     expect(onDismissNotice).toHaveBeenCalledWith("c-42");
+  });
+
+  it("keeps Delete all comments in the footer and calls onReset", () => {
+    const onReset = vi.fn();
+    const drawer = new Drawer(fakeSurface(), handlers({ onReset }));
+    drawer.setOpen(true, [], { mode: "local", connected: true });
+    const footer = document.querySelector<HTMLElement>(".ns-drawer-footer");
+    const button = footer?.querySelector<HTMLButtonElement>("button");
+    expect(button?.textContent).toBe("Delete all comments");
+    expect(button?.disabled).toBe(false);
+    button?.click();
+    expect(onReset).toHaveBeenCalledOnce();
   });
 
   it("hides notices on the History tab", () => {
