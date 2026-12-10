@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-10
+
 ### Fixed
 
 - Northstar now works on HTML files opened from disk. The manifest never asked for
