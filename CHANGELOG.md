@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-10
+
 ### Changed
 
 - Colour parsing in the extension and the design tools uses `culori`, so CSS Color 4
