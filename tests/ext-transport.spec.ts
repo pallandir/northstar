@@ -11,6 +11,7 @@ describe("originOf", () => {
   it("keeps one local file apart from another so activation never carries over", () => {
     expect(originOf("file:///Users/me/a.html#top")).toBe("file:///Users/me/a.html");
     expect(originOf("file:///Users/me/a.html")).not.toBe(originOf("file:///Users/me/b.html"));
+    expect(originOf("file://server/share/a.html")).not.toBe(originOf("file:///share/a.html"));
   });
 
   it("keeps the host and port for web pages", () => {
