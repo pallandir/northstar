@@ -84,10 +84,11 @@ it happen in the codebase, this is that.
   world, the only place a framework's component and route state is visible, to
   resolve precise targeting; that script writes nothing back to the page and has
   no extension API access from that world.
-- **Host access (`http://localhost/*`, `http://127.0.0.1/*`, `http://*.localhost/*`)**:
-  used only so the overlay can run again on a local dev server after a reload. The
-  extension makes no network request with it, and it does not let the extension
-  contact any other site.
+- **Host access (`http://localhost/*`, `http://127.0.0.1/*`, `http://*.localhost/*`,
+  `file:///*`)**: used only so the overlay can run again on a local dev server or on an
+  HTML file the user opened from disk, after a reload. For files, Chrome also requires
+  the user to turn on Allow access to file URLs. The extension makes no network request
+  with it, and it does not let the extension contact any other site.
 - **nativeMessaging**: the only way the extension reaches Northstar. It connects to a
   helper program that the user installed with `northstar install`, which answers only
   this extension and accepts a fixed list of actions. There is no web server and no

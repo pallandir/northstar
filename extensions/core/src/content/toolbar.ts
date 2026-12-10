@@ -8,7 +8,6 @@ import {
   ICON_POWER,
   ICON_SEND,
   ICON_TARGET,
-  ICON_TRASH,
   icon,
 } from "./icons.js";
 import type { Surface } from "./surface.js";
@@ -35,7 +34,6 @@ export interface ToolbarHandlers {
   onComments: () => void;
   onSend: () => void;
   onHandoff: () => void;
-  onReset: () => void;
   onTogglePick: () => void;
   onDeactivate: () => void;
   onChooseProject: (root: string) => void;
@@ -121,13 +119,6 @@ export class Toolbar {
 
     this.handoffBtn = action(ICON_HANDOFF, "Handoff", HANDOFF_TIP, () => handlers.onHandoff());
 
-    const resetBtn = document.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "ns-action ns-action--icon ns-action--danger ns-has-tip";
-    setTip(resetBtn, "Delete all comments");
-    resetBtn.append(icon(ICON_TRASH, "ns-action-glyph"));
-    resetBtn.addEventListener("click", () => handlers.onReset());
-
     this.deactivateBtn = document.createElement("button");
     this.deactivateBtn.type = "button";
     this.deactivateBtn.className = "ns-action ns-action--icon ns-has-tip ns-has-tip--end";
@@ -144,7 +135,6 @@ export class Toolbar {
       sep(),
       this.sendBtn,
       this.handoffBtn,
-      resetBtn,
       sep(),
       this.deactivateBtn,
     );

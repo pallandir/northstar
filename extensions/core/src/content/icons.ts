@@ -3,6 +3,7 @@ import iconClose from "@material-symbols/svg-400/rounded/close.svg?raw";
 import iconColors from "@material-symbols/svg-400/rounded/colors.svg?raw";
 import iconDelete from "@material-symbols/svg-400/rounded/delete.svg?raw";
 import iconDragIndicator from "@material-symbols/svg-400/rounded/drag_indicator.svg?raw";
+import iconChevron from "@material-symbols/svg-400/rounded/keyboard_arrow_down.svg?raw";
 import iconPointScan from "@material-symbols/svg-400/rounded/point_scan.svg?raw";
 import iconPower from "@material-symbols/svg-400/rounded/power_settings_new.svg?raw";
 import iconSend from "@material-symbols/svg-400/rounded/send.svg?raw";
@@ -24,6 +25,7 @@ export function icon(raw: string, className: string): SVGSVGElement {
 }
 
 export {
+  iconChevron as ICON_CHEVRON,
   iconChat as ICON_COMMENT,
   iconColors as ICON_COLOR,
   iconTextFields as ICON_TEXT,

@@ -40,7 +40,7 @@ export function buildHandoffMarkdown(requests: QueuedRequest[]): string {
     const op = r.operation;
     if (op.type === "style" && op.property && op.from !== null && op.to !== null) {
       lines.push(`- \`${op.property}\`: \`${op.from}\` → \`${op.to}\``);
-    } else if (op.type === "text" && op.from !== null && op.to !== null) {
+    } else if (op.type === "text" && op.from !== null && op.to !== null && op.from !== op.to) {
       lines.push(`- text: "${op.from}" → "${op.to}"`);
     }
 
@@ -83,12 +83,13 @@ export function downloadHandoff(requests: QueuedRequest[]): void {
 function kindLabel(r: QueuedRequest): string {
   if (r.operation.type === "style") return "Style change";
   if (r.operation.type === "text") return "Text change";
+  if (r.operation.type === "remove") return "Remove";
   return "Comment";
 }
 
 function safeHost(url: string): string {
   try {
-    return new URL(url).host.replace(/[:.]/g, "-");
+    return new URL(url).host.replace(/[:.]/g, "-") || "file";
   } catch {
     return "frontend";
   }

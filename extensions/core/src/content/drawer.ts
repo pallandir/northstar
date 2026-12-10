@@ -15,6 +15,7 @@ export interface DrawerHandlers {
   onRevert: (key: string) => void;
   onHoverComment: (key: string | null) => void;
   onDismissNotice: (commentId: string) => void;
+  onReset: () => void;
 }
 
 export interface DrawerContext {
@@ -31,6 +32,7 @@ export class Drawer {
   private readonly listEl: HTMLElement;
   private readonly tabsEl: HTMLElement;
   private readonly noticesEl: HTMLElement;
+  private readonly resetBtn: HTMLButtonElement;
   private readonly handlers: DrawerHandlers;
   private open = false;
   private pins: PinModel[] = [];
@@ -68,7 +70,17 @@ export class Drawer {
     this.listEl = document.createElement("div");
     this.listEl.className = "ns-drawer-list";
 
-    card.append(head, this.noticesEl, this.listEl);
+    const footer = document.createElement("div");
+    footer.className = "ns-drawer-footer";
+    this.resetBtn = document.createElement("button");
+    this.resetBtn.type = "button";
+    this.resetBtn.className = "ns-btn ns-btn--ghost ns-btn--danger";
+    this.resetBtn.textContent = "Delete all comments";
+    this.resetBtn.title = "Delete every comment saved for this project";
+    this.resetBtn.addEventListener("click", () => handlers.onReset());
+    footer.append(this.resetBtn);
+
+    card.append(head, this.noticesEl, this.listEl, footer);
     this.root.toggleAttribute("inert", true);
     this.root.append(card);
     surface.append(this.root);
@@ -380,5 +392,6 @@ function problemNote(error: string, fix: string): HTMLElement {
 function kindLabel(pin: PinModel): string {
   if (pin.kind === "style") return "Style";
   if (pin.kind === "text") return "Text";
+  if (pin.kind === "remove") return "Remove";
   return "Comment";
 }
