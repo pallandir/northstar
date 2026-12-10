@@ -5,7 +5,8 @@ import {
 } from "../extensions/core/src/content/inspector.js";
 
 const teardowns: Array<() => void> = [];
-afterEach(() => {
+afterEach(async () => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   for (const fn of teardowns.splice(0)) fn();
 });
 
@@ -304,6 +305,54 @@ describe("buildInspector", () => {
       panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       expect(el.style.fontWeight).toBe("800");
       expect(el.innerHTML).toBe("Create the life you love");
+    });
+
+    it("sets the text size from one dropdown with a px and rem switch", async () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome";
+      const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+      const { panel } = buildInspector(el, onSubmit, vi.fn());
+      tabButton(panel, "Text").click();
+      const trigger = must(panel.querySelector<HTMLButtonElement>(".ns-size-trigger"));
+      const menu = must(panel.querySelector<HTMLElement>(".ns-size-menu"));
+      const option = (label: string) =>
+        must(
+          Array.from(panel.querySelectorAll<HTMLButtonElement>(".ns-size-option")).find(
+            (b) => b.textContent === label,
+          ),
+        );
+      expect(menu.hidden).toBe(true);
+      trigger.click();
+      expect(menu.hidden).toBe(false);
+      option("24px").click();
+      expect(menu.hidden).toBe(true);
+      expect(el.querySelector("span")?.style.fontSize).toBe("24px");
+      expect(trigger.textContent).toContain("24px");
+
+      trigger.click();
+      const remTab = must(
+        panel.querySelector<HTMLButtonElement>('.ns-size-units [data-unit="rem"]'),
+      );
+      remTab.click();
+      option("2rem").click();
+      expect(el.querySelector("span")?.style.fontSize).toBe("2rem");
+
+      saveButton(panel).click();
+      await Promise.resolve();
+      expect(onSubmit.mock.calls[0][0].comment).toContain("font-size: 2rem");
+    });
+
+    it("closes the size menu on Escape without cancelling the inspector", () => {
+      const el = mount(document.createElement("p"));
+      el.textContent = "Welcome";
+      const onCancel = vi.fn();
+      const { panel } = buildInspector(el, vi.fn(), onCancel);
+      tabButton(panel, "Text").click();
+      must(panel.querySelector<HTMLButtonElement>(".ns-size-trigger")).click();
+      const menu = must(panel.querySelector<HTMLElement>(".ns-size-menu"));
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.hidden).toBe(true);
+      expect(onCancel).not.toHaveBeenCalled();
     });
 
     it("keeps the editor and format buttons disabled for a non-leaf element", () => {

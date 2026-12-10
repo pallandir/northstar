@@ -26,6 +26,8 @@ All notable changes to this project are documented here. The format follows
 - The **Text** tab is now a rich text editor built on Tiptap. It has bold, italic, underline
   and strikethrough buttons, Enter adds a new line, Cmd or Ctrl+Enter saves, and the page
   shows every change live. Formatted text reaches the assistant as HTML.
+- A text size dropdown in the Text tab. A px and rem switch sits at the top of the menu, the
+  sizes are listed below it, and the size applies to the selection or to the whole text.
 
 ### Changed
 

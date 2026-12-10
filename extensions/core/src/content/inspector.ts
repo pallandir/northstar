@@ -6,11 +6,13 @@ import Italic from "@tiptap/extension-italic";
 import Paragraph from "@tiptap/extension-paragraph";
 import Strike from "@tiptap/extension-strike";
 import Text from "@tiptap/extension-text";
+import { FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 import { UndoRedo } from "@tiptap/extensions";
 import { formatColor, sameColor, samplePageColors, toHex } from "../lib/color.js";
 import type { Operation } from "../types.js";
 import { buildColorPicker } from "./color-picker.js";
+import { ICON_CHEVRON, icon } from "./icons.js";
 
 type InspectorTabId = "comment" | "text" | "color" | "remove";
 
@@ -54,6 +56,14 @@ const FORMATS = [
   { key: "underline", label: "U", name: "Underline" },
   { key: "strike", label: "S", name: "Strikethrough" },
 ] as const;
+
+const SIZE_UNITS = ["px", "rem"] as const;
+type SizeUnit = (typeof SIZE_UNITS)[number];
+
+const SIZE_PRESETS: Record<SizeUnit, number[]> = {
+  px: [12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 80],
+  rem: [0.75, 0.875, 1, 1.125, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5],
+};
 
 interface NativeFormat {
   tag: string;
@@ -397,11 +407,122 @@ function buildTextTab(el: HTMLElement): TabController {
       Italic,
       Underline,
       Strike,
+      TextStyle,
+      FontSize,
       LineBreak,
       UndoRedo,
     ],
   });
   const initial = inlineHtml(editor);
+
+  const onSelection = () => {
+    const chain = editor.chain().focus();
+    if (editor.state.selection.empty) chain.selectAll();
+    return chain;
+  };
+
+  let unit: SizeUnit = "px";
+  let currentSize = "";
+
+  const sizeWrap = document.createElement("div");
+  sizeWrap.className = "ns-size";
+  const sizeTrigger = document.createElement("button");
+  sizeTrigger.type = "button";
+  sizeTrigger.className = "ns-btn ns-size-trigger";
+  sizeTrigger.setAttribute("aria-haspopup", "listbox");
+  sizeTrigger.setAttribute("aria-expanded", "false");
+  sizeTrigger.setAttribute("aria-label", "Text size");
+  const sizeLabel = document.createElement("span");
+  sizeTrigger.append(sizeLabel, icon(ICON_CHEVRON, "ns-size-chevron"));
+  sizeTrigger.disabled = !isLeaf;
+
+  const sizeMenu = document.createElement("div");
+  sizeMenu.className = "ns-size-menu";
+  sizeMenu.hidden = true;
+  const unitTabs = document.createElement("div");
+  unitTabs.className = "ns-tabs ns-size-units";
+  unitTabs.setAttribute("role", "tablist");
+  const sizeList = document.createElement("div");
+  sizeList.className = "ns-size-list";
+  sizeList.setAttribute("role", "listbox");
+  sizeList.setAttribute("aria-label", "Text size");
+  sizeMenu.append(unitTabs, sizeList);
+  sizeWrap.append(sizeTrigger, sizeMenu);
+
+  const closeOnPanelPointer = (event: Event) => {
+    if (!event.composedPath().includes(sizeWrap)) closeSizeMenu();
+  };
+  const closeSizeMenu = () => {
+    sizeMenu.hidden = true;
+    sizeTrigger.setAttribute("aria-expanded", "false");
+    sizeWrap.getRootNode().removeEventListener("pointerdown", closeOnPanelPointer);
+  };
+
+  const chooseSize = (value: string) => {
+    const chain = onSelection();
+    if (value === "") chain.unsetFontSize().run();
+    else chain.setFontSize(value).run();
+    closeSizeMenu();
+  };
+
+  const renderSizes = () => {
+    sizeLabel.textContent = currentSize === "" ? "Size" : currentSize;
+    for (const tab of unitTabs.children) {
+      const active = tab.getAttribute("data-unit") === unit;
+      tab.classList.toggle("ns-tab--active", active);
+      tab.setAttribute("aria-selected", String(active));
+    }
+    const choices = ["", ...SIZE_PRESETS[unit].map((n) => `${n}${unit}`)];
+    sizeList.replaceChildren(
+      ...choices.map((value) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "ns-size-option";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(value === currentSize));
+        item.textContent = value === "" ? "Default size" : value;
+        item.addEventListener("click", () => chooseSize(value));
+        return item;
+      }),
+    );
+  };
+
+  for (const name of SIZE_UNITS) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "ns-tab";
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("data-unit", name);
+    tab.textContent = name;
+    tab.addEventListener("click", () => {
+      unit = name;
+      renderSizes();
+    });
+    unitTabs.append(tab);
+  }
+
+  sizeTrigger.addEventListener("click", () => {
+    if (!sizeMenu.hidden) {
+      closeSizeMenu();
+      return;
+    }
+    sizeMenu.hidden = false;
+    sizeTrigger.setAttribute("aria-expanded", "true");
+    sizeWrap.getRootNode().addEventListener("pointerdown", closeOnPanelPointer);
+  });
+  sizeWrap.addEventListener("mousedown", (event) => event.preventDefault());
+  sizeWrap.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || sizeMenu.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeSizeMenu();
+  });
+  const closeOnPagePointer = (event: Event) => {
+    const root = sizeWrap.getRootNode();
+    const host = root instanceof ShadowRoot ? root.host : null;
+    if (event.composedPath()[0] !== host) closeSizeMenu();
+  };
+  document.addEventListener("pointerdown", closeOnPagePointer, true);
 
   const buttons = FORMATS.map(({ key, label, name }) => {
     const btn = document.createElement("button");
@@ -413,8 +534,7 @@ function buildTextTab(el: HTMLElement): TabController {
     btn.disabled = !isLeaf;
     btn.addEventListener("mousedown", (event) => event.preventDefault());
     btn.addEventListener("click", () => {
-      const chain = editor.chain().focus();
-      if (editor.state.selection.empty) chain.selectAll();
+      const chain = onSelection();
       if (key === "bold") chain.toggleBold().run();
       else if (key === "italic") chain.toggleItalic().run();
       else if (key === "underline") chain.toggleUnderline().run();
@@ -425,7 +545,14 @@ function buildTextTab(el: HTMLElement): TabController {
   });
 
   let applied = false;
+  const syncSize = () => {
+    const current: unknown = editor.getAttributes("textStyle").fontSize;
+    currentSize = typeof current === "string" ? current : "";
+    if (currentSize !== "") unit = currentSize.endsWith("rem") ? "rem" : "px";
+    renderSizes();
+  };
   const syncButtons = () => {
+    syncSize();
     for (const { key, btn } of buttons)
       btn.setAttribute("aria-pressed", String(editor.isActive(key)));
   };
@@ -441,6 +568,7 @@ function buildTextTab(el: HTMLElement): TabController {
   editor.on("transaction", syncButtons);
   syncButtons();
 
+  bar.append(sizeWrap);
   body.append(bar, host);
 
   const revert = () => {
@@ -482,7 +610,10 @@ function buildTextTab(el: HTMLElement): TabController {
         operation: { type: "text", property: plain ? null : "html", from, to },
       };
     },
-    destroy: () => editor.destroy(),
+    destroy: () => {
+      document.removeEventListener("pointerdown", closeOnPagePointer, true);
+      editor.destroy();
+    },
   };
 }
 
