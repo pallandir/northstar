@@ -66,6 +66,16 @@ describe("SVG attachments", () => {
     );
   });
 
+  it("refuses an escaped url() and style attributes that hide an external resource", async () => {
+    const escaped = `<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4" fill="u\\72l(https://evil.example/p)"/></svg>`;
+    await expect(prepareAttachment(file(escaped, "x.svg", "image/svg+xml"))).rejects.toThrow(
+      /external resource/,
+    );
+    const styled = `<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4" style="fill:url(https://evil.example/p)"/></svg>`;
+    const kept = await prepareAttachment(file(styled, "y.svg", "image/svg+xml"));
+    expect(atob(kept.dataUrl.split(",")[1] ?? "")).not.toMatch(/style|evil/);
+  });
+
   it("refuses a file that is not an SVG even with an svg name", async () => {
     await expect(prepareAttachment(file("just some text", "notes.svg"))).rejects.toThrow(
       /not a usable SVG/,
