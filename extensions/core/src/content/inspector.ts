@@ -194,7 +194,7 @@ export function buildInspector(
 
   const toggleRow = document.createElement("div");
   toggleRow.className = "ns-toggle-row";
-  const screenshotToggle = buildToggle("Attach screenshot", attachScreenshot, (value) => {
+  const screenshotToggle = buildToggle("Screenshot selection", attachScreenshot, (value) => {
     attachScreenshot = value;
   });
   toggleRow.append(screenshotToggle);

@@ -132,6 +132,14 @@ describe("buildInspector", () => {
     });
   });
 
+  it("labels the screenshot switch Screenshot selection", () => {
+    const el = mount(document.createElement("div"));
+    const { panel } = buildInspector(el, vi.fn(), vi.fn());
+    const labels = Array.from(panel.querySelectorAll(".ns-toggle-label")).map((l) => l.textContent);
+    expect(labels).toContain("Screenshot selection");
+    expect(labels).not.toContain("Attach screenshot");
+  });
+
   describe("saving with the keyboard", () => {
     function press(target: Element, init: KeyboardEventInit): KeyboardEvent {
       const event = new KeyboardEvent("keydown", {

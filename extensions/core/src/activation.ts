@@ -286,5 +286,15 @@ export function createActivation(contentScript: string) {
     await updateState(tabId, null);
   }
 
-  return { onActionClicked, onTabUpdated, onTabRemoved };
+  async function togglePicking(tab: chrome.tabs.Tab | undefined): Promise<void> {
+    const tabId = tab?.id;
+    if (tab === undefined || tabId === undefined) return;
+    if (await isOn(tabId)) {
+      await browser.tabs.sendMessage(tabId, { type: "toggle-picking" } satisfies Message);
+      return;
+    }
+    await onActionClicked(tab);
+  }
+
+  return { onActionClicked, onTabUpdated, onTabRemoved, togglePicking };
 }

@@ -10,3 +10,10 @@ describe("copy-line message", () => {
     expect(() => parseMessage({ type: "quick-run", agent: "claude" })).toThrow();
   });
 });
+
+describe("keyboard toggle messages", () => {
+  it("accepts toggle-picking and get-shortcut with no payload", () => {
+    expect(parseMessage({ type: "toggle-picking" })).toEqual({ type: "toggle-picking" });
+    expect(parseMessage({ type: "get-shortcut" })).toEqual({ type: "get-shortcut" });
+  });
+});

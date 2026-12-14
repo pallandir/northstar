@@ -17,6 +17,7 @@ function host(overrides: Partial<PickerHost> = {}): PickerHost {
     closeInspector: vi.fn(),
     hasSelection: () => false,
     clearSelection: vi.fn(),
+    stopPicking: vi.fn(),
     onHover: vi.fn(),
     onPick: vi.fn(),
     ...overrides,
@@ -101,7 +102,21 @@ describe("installPicker", () => {
     const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     document.body.dispatchEvent(event);
     expect(h.clearSelection).toHaveBeenCalledOnce();
+    expect(h.stopPicking).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("Escape with nothing open leaves picking mode, and only then", () => {
+    const h = host();
+    install(h);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(h.stopPicking).toHaveBeenCalledOnce();
+
+    const paused = host({ isPicking: () => false });
+    install(paused);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(paused.stopPicking).not.toHaveBeenCalled();
+    expect(h.stopPicking).toHaveBeenCalledTimes(2);
   });
 
   it("Escape is left to the modal while one is open", () => {

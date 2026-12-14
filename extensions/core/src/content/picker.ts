@@ -7,6 +7,7 @@ export interface PickerHost {
   closeInspector: () => void;
   hasSelection: () => boolean;
   clearSelection: () => void;
+  stopPicking: () => void;
   onHover: (target: Element | null) => void;
   onPick: (target: Element) => void;
 }
@@ -41,6 +42,8 @@ export function installPicker(host: PickerHost): () => void {
       host.closeInspector();
     } else if (host.hasSelection()) {
       host.clearSelection();
+    } else if (host.isPicking()) {
+      host.stopPicking();
     }
   };
 

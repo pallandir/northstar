@@ -48,6 +48,7 @@ export interface ToolbarState {
   drawerOpen: boolean;
   lastSend: SendOutcome | null;
   picking: boolean;
+  pickShortcut?: string | null;
   problem: ProblemNote | null;
 }
 
@@ -184,7 +185,8 @@ export class Toolbar {
   render(state: ToolbarState): void {
     this.lastState = state;
     this.targetBtn.classList.toggle("ns-action--active", state.picking);
-    setTip(this.targetBtn, state.picking ? PICK_ON_TIP : PICK_OFF_TIP);
+    const shortcut = state.pickShortcut ? ` (${state.pickShortcut})` : "";
+    setTip(this.targetBtn, `${state.picking ? PICK_ON_TIP : PICK_OFF_TIP}${shortcut}`);
     setTip(this.commentsBtn, state.drawerOpen ? COMMENTS_CLOSE_TIP : COMMENTS_OPEN_TIP);
 
     this.commentsLabel.textContent = this.saved

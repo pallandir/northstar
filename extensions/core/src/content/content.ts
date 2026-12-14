@@ -48,6 +48,7 @@ interface ContentState {
   gen: number;
   active: boolean;
   picking: boolean;
+  pickShortcut: string | null;
   modalOpen: boolean;
   sending: boolean;
   drawerOpen: boolean;
@@ -80,6 +81,7 @@ function init(): Instance {
     gen: 0,
     active: false,
     picking: true,
+    pickShortcut: null,
     modalOpen: false,
     sending: false,
     drawerOpen: false,
@@ -166,6 +168,7 @@ function init(): Instance {
   const onMessage = (message: Message) => {
     if (message.type === "set-active") setActive(message.on);
     if (message.type === "refresh") void run(refresh);
+    if (message.type === "toggle-picking" && st.active) setPicking(!st.picking);
   };
   browser.runtime.onMessage.addListener(onMessage);
 
@@ -228,6 +231,7 @@ function init(): Instance {
       });
       tracker.check();
       void run(refresh);
+      void run(loadShortcut);
       startPolling();
     } else {
       stopPolling();
@@ -274,6 +278,7 @@ function init(): Instance {
     closeInspector: () => surface.closeInspector(),
     hasSelection: () => surface.selected() !== null,
     clearSelection: () => surface.setSelection(null),
+    stopPicking: () => setPicking(false),
     onHover: (target) => surface.highlightHover(target),
     onPick: pick,
   });
@@ -355,6 +360,11 @@ function init(): Instance {
     } finally {
       surface.setHidden(false);
     }
+  }
+
+  async function loadShortcut(): Promise<void> {
+    st.pickShortcut = (await call({ type: "get-shortcut" })).shortcut ?? null;
+    render();
   }
 
   async function handleDismissNotice(commentId: string): Promise<void> {
@@ -536,6 +546,7 @@ function init(): Instance {
       drawerOpen: st.drawerOpen,
       lastSend: st.lastSend,
       picking: st.picking,
+      pickShortcut: st.pickShortcut,
       problem: st.problem,
     });
     drawer?.render(pins, drawerCtx(), notices);

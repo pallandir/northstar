@@ -73,7 +73,9 @@ export interface QueueStatus {
 export type Message =
   | { type: "set-active"; on: boolean }
   | { type: "refresh" }
+  | { type: "toggle-picking" }
   | { type: "sync-active" }
+  | { type: "get-shortcut" }
   | { type: "deactivate" }
   | { type: "choose-project"; root: string }
   | { type: "capture-region"; rect: Rect; dpr: number }
@@ -108,6 +110,7 @@ export type Response =
       problem?: ProblemNote | null;
       comments?: QueuedRequest[];
       active?: boolean;
+      shortcut?: string | null;
     }
   | Failure;
 
@@ -171,7 +174,9 @@ export function parseMessage(raw: unknown): Message {
       if (typeof raw.on !== "boolean") throw invalid("on must be a boolean");
       return { type: "set-active", on: raw.on };
     case "refresh":
+    case "toggle-picking":
     case "sync-active":
+    case "get-shortcut":
     case "deactivate":
     case "clear-all":
     case "queue-status":
