@@ -35,6 +35,14 @@ After installing, sign in when the client asks, restart the session if the tools
 4. Call `search_design_system` before building a component, to reuse what the Figma library already defines, and `get_design_context` to read a frame's structure and layout.
 5. Run `design_md_validate` and fix every error before touching UI code.
 
+## Fixing Figma comments
+
+The `figma-comments` prompt on the comments server (`/mcp__northstar-comments__figma-comments` in Claude Code) fixes the open comments on a Figma file. It uses the same gate as above and checks for `get_comments` and `set_comment_resolved_state`. When either is missing it stops with the install guide and changes nothing.
+
+1. Read the unresolved threads with `get_comments` and the pinned frame with `get_design_context`.
+2. Make each change in code, library first, from the tokens.
+3. Call `set_comment_resolved_state` only for a thread that was actually implemented. Leave questions and vague comments open, and never reply for the designer.
+
 ## Rules
 
 - Figma variables win over search suggestions and taste defaults, since the explicit brief ranks above them.

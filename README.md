@@ -351,6 +351,21 @@ It tells the agent to list the open comments, fetch each one with `get_comment`,
 implement it at the location the comment names, and resolve it with a note and the
 files it changed.
 
+### The figma-comments prompt
+
+`figma-comments` fixes the open comments on a Figma file. It needs the official Figma
+MCP server connected to the same session, because Northstar ships no Figma connector.
+When the Figma tools are not there, the agent stops and shows how to install the server
+instead of guessing:
+
+```text
+/mcp__northstar-comments__figma-comments file:https://www.figma.com/design/<fileKey>/<name>
+```
+
+It reads the unresolved threads with `get_comments`, implements each change in code
+from the pinned frame, and calls `set_comment_resolved_state` only for the threads it
+actually fixed. Questions and vague comments stay open and are listed in the report.
+
 ## Try the local demo
 
 Clone the repository and follow the [local demo guide](./examples/react-app/README.md)
@@ -516,8 +531,8 @@ the project root the MCP server stores comments in.
 
 ### MCP tools
 
-The server exposes 32 tools and 12 prompts, all always available. The prompts are
-`resolve-comments`, the stage prompts (`brief`, `direct`, `system`, `compose`,
+The server exposes 32 tools and 13 prompts, all always available. The prompts are
+`resolve-comments`, `figma-comments`, the stage prompts (`brief`, `direct`, `system`, `compose`,
 `critique`, `polish`) and the workflow prompts (`build`, `refine`, `finish`,
 `adapt`, `modernise`). The comment tools:
 
