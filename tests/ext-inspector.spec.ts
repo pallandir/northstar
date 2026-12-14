@@ -114,6 +114,8 @@ describe("buildInspector", () => {
         operation: { type: "comment", property: null, from: null, to: null },
         planFirst: false,
         attachScreenshot: false,
+        attachments: [],
+        removedAttachments: [],
       });
     });
 

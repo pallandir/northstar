@@ -140,6 +140,9 @@ export function render(c: Comment): string {
   lines.push(...fence(c.comment));
 
   if (c.screenshot) lines.push(`screenshot: ${c.screenshot}`);
+  for (const file of c.attachments ?? []) {
+    lines.push(`attachment: ${file.path} (${JSON.stringify(file.name)})`);
+  }
   if (c.planFirst) lines.push("plan-first: true");
   lines.push(`url: ${JSON.stringify(c.url)}`);
   if (c.resolution) {

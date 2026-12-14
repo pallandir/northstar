@@ -464,3 +464,111 @@ describe("binding to the right project", () => {
     });
   });
 });
+
+describe("attachments", () => {
+  const png = (label: string) => ({
+    name: `${label}.png`,
+    dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+  });
+  const acceptAll = (params: Record<string, unknown>) => {
+    const drafts = params.drafts as Array<{ cid: string }>;
+    return {
+      ids: drafts.map((_, i) => `c-${i}`),
+      accepted: drafts.map((d, i) => ({ cid: d.cid, id: `c-${i}` })),
+      rejected: [],
+    };
+  };
+
+  it("keeps the files out of the queue, sends them with the draft, and clears them after", async () => {
+    const mod = await import("../extensions/core/src/lib/transport.js");
+    const saved = await mod.saveDraft(ORIGIN, { ...draft("with files"), attachments: [png("a")] });
+    expect(saved.attachmentNames).toEqual(["a.png"]);
+    expect(saved.attachments).toBeUndefined();
+    expect([...storage.keys()].some((k) => k.startsWith("northstar-att:"))).toBe(true);
+
+    const fake = host({ "comments.add": acceptAll, "status.get": () => statusBody() });
+    await mod.flush(ORIGIN);
+
+    const sent = posted(fake.calls, "comments.add")[0]?.params.drafts as Array<
+      Record<string, unknown>
+    >;
+    expect(sent[0]?.attachments).toEqual([png("a")]);
+    expect(sent[0]).not.toHaveProperty("attachmentNames");
+    expect([...storage.keys()].some((k) => k.startsWith("northstar-att:"))).toBe(false);
+  });
+
+  it("adds and removes files on an edit and refuses more than the limit", async () => {
+    const mod = await import("../extensions/core/src/lib/transport.js");
+    const saved = await mod.saveDraft(ORIGIN, {
+      ...draft("edit me"),
+      attachments: [png("a"), png("b")],
+    });
+    await mod.updateComment(ORIGIN, saved.cid, "edit me", {
+      removeAttachments: [0],
+      addAttachments: [png("c")],
+    });
+    const [after] = await mod.commentsForPage(ORIGIN, `${ORIGIN}/`);
+    expect(after?.attachments?.map((a) => a.name)).toEqual(["b.png", "c.png"]);
+
+    await expect(
+      mod.updateComment(ORIGIN, saved.cid, "edit me", {
+        addAttachments: [png("d"), png("e"), png("f")],
+      }),
+    ).rejects.toMatchObject({ message: "At most 4 files fit on one comment." });
+
+    await mod.updateComment(ORIGIN, saved.cid, "edit me", { removeAttachments: [0, 1] });
+    expect([...storage.keys()].some((k) => k.startsWith("northstar-att:"))).toBe(false);
+  });
+
+  it("splits a large queue into several requests", async () => {
+    const mod = await import("../extensions/core/src/lib/transport.js");
+    const big = `data:image/png;base64,${"A".repeat(7_000_000)}`;
+    await mod.saveDraft(ORIGIN, {
+      ...draft("one"),
+      screenshotDataUrl: big,
+      attachScreenshot: true,
+    });
+    await mod.saveDraft(ORIGIN, {
+      ...draft("two"),
+      screenshotDataUrl: big,
+      attachScreenshot: true,
+    });
+
+    const fake = host({ "comments.add": acceptAll, "status.get": () => statusBody() });
+    const result = await mod.flush(ORIGIN);
+
+    expect(posted(fake.calls, "comments.add")).toHaveLength(2);
+    expect(result.send).toMatchObject({ sent: 2, rejected: 0 });
+    expect(result.status.queued).toBe(0);
+  });
+
+  it("when a later request fails, settles the first and releases the rest", async () => {
+    const mod = await import("../extensions/core/src/lib/transport.js");
+    const big = `data:image/png;base64,${"A".repeat(7_000_000)}`;
+    await mod.saveDraft(ORIGIN, {
+      ...draft("one"),
+      screenshotDataUrl: big,
+      attachScreenshot: true,
+    });
+    await mod.saveDraft(ORIGIN, {
+      ...draft("two"),
+      screenshotDataUrl: big,
+      attachScreenshot: true,
+    });
+
+    let calls = 0;
+    host({
+      "comments.add": (params) => {
+        calls += 1;
+        if (calls === 2) throw new HostFailure("api", "The helper stopped.", "Try again.");
+        return acceptAll(params);
+      },
+      "status.get": () => statusBody(),
+    });
+    await expect(mod.flush(ORIGIN)).rejects.toBeTruthy();
+
+    const left = await mod.queuedForPage(ORIGIN, `${ORIGIN}/`);
+    expect(left.map((c) => c.comment)).toEqual(["two"]);
+    expect(left[0]?.sendingAt).toBeUndefined();
+  });
+});

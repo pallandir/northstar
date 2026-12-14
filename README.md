@@ -381,9 +381,16 @@ with `npm ci --prefix examples/react-app`.
 > saved and the toolbar tells you they were not announced.
 
 > [!IMPORTANT]
-> The comment store (`.northstar/design-comments.json`) and screenshots
-> (`.northstar/design-shots/`) are written to the project root where your MCP
-> client is running and are gitignored. Keep them out of version control.
+> The comment store (`.northstar/design-comments.json`), screenshots
+> (`.northstar/design-shots/`) and attached files (`.northstar/design-attachments/`)
+> are written to the project root where your MCP client is running and are
+> gitignored. Keep them out of version control.
+
+**Attach files to a comment.** The popover has an "Add files" button for up to four
+PNG, JPG or SVG files of 1 MB each. Rasters are re-encoded in the browser, which
+drops EXIF data. SVGs stay vector and are sanitized twice, in the browser and again
+in the server, which also checks that each raster's bytes match its type. Files are
+stored under names built from the comment id, and your AI agent sees their paths.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

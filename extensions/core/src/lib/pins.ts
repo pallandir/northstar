@@ -42,6 +42,7 @@ function queuedPin(q: QueuedRequest): PinModel {
     target: targetLabel(q.component, q.operator, q.source, q.metadata.elementText),
     planFirst: q.planFirst ?? false,
     hasScreenshot: q.attachScreenshot,
+    attachmentNames: q.attachmentNames ?? [],
     operation: { property: q.operation.property, from: q.operation.from, to: q.operation.to },
     sending: q.sendingAt !== undefined,
     rejection: q.rejection,
@@ -60,6 +61,7 @@ function syncedPin(s: ServerComment): PinModel {
     target: targetLabel(s.component ?? null, s.operator, s.source ?? null, s.metadata.elementText),
     planFirst: false,
     hasScreenshot: Boolean(s.screenshot),
+    attachmentNames: s.attachments?.map((a) => a.name) ?? [],
     operation: { property: s.operation.property, from: s.operation.from, to: s.operation.to },
   };
 }

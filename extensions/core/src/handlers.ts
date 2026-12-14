@@ -138,6 +138,8 @@ async function dispatch(message: Message, sender: chrome.runtime.MessageSender):
       await updateComment(tab.origin, message.cid, message.text, {
         planFirst: message.planFirst,
         screenshotDataUrl: message.screenshotDataUrl,
+        addAttachments: message.addAttachments,
+        removeAttachments: message.removeAttachments,
       });
       return { ok: true, status: await status(tab.origin) };
     }

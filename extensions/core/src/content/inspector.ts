@@ -1,3 +1,4 @@
+import type { Attachment } from "@northstar/protocol";
 import { Editor } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
@@ -11,6 +12,7 @@ import Underline from "@tiptap/extension-underline";
 import { UndoRedo } from "@tiptap/extensions";
 import { formatColor, sameColor, samplePageColors, toHex } from "../lib/color.js";
 import type { Operation } from "../types.js";
+import { buildAttachmentRow } from "./attachment-row.js";
 import { buildColorPicker } from "./color-picker.js";
 import { ICON_CHEVRON, icon } from "./icons.js";
 
@@ -21,6 +23,8 @@ export interface InspectorSubmission {
   operation: Operation;
   planFirst: boolean;
   attachScreenshot: boolean;
+  attachments: Attachment[];
+  removedAttachments: number[];
 }
 
 export interface InspectorOptions {
@@ -28,6 +32,7 @@ export interface InspectorOptions {
   initialText?: string;
   initialPlanFirst?: boolean;
   initialAttachScreenshot?: boolean;
+  initialAttachmentNames?: string[];
   onDelete?: () => void;
 }
 
@@ -192,6 +197,11 @@ export function buildInspector(
   const footer = document.createElement("div");
   footer.className = "ns-inspector-footer";
 
+  const attachments = buildAttachmentRow(opts.initialAttachmentNames ?? [], (message) =>
+    showHint(message),
+  );
+  footer.append(attachments.el);
+
   const toggleRow = document.createElement("div");
   toggleRow.className = "ns-toggle-row";
   const screenshotToggle = buildToggle("Screenshot selection", attachScreenshot, (value) => {
@@ -266,6 +276,10 @@ export function buildInspector(
   saveBtn.textContent = "Save";
   const submit = async () => {
     if (busy || cancelled) return;
+    if (attachments.pending()) {
+      showHint("Wait for the files to finish loading.");
+      return;
+    }
     const target = active.hasContent() ? active : singleTabWithContent();
     if (target === null) {
       showHint(emptyHint(tabs, active));
@@ -280,7 +294,7 @@ export function buildInspector(
     busy = true;
     saveBtn.disabled = true;
     try {
-      await onSubmit({ ...collected, planFirst, attachScreenshot });
+      await onSubmit({ ...collected, planFirst, attachScreenshot, ...attachments.collect() });
       cancelled = true;
       for (const tab of tabs) tab.destroy?.();
     } catch (err) {
