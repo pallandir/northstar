@@ -197,17 +197,20 @@ export function buildInspector(
   const footer = document.createElement("div");
   footer.className = "ns-inspector-footer";
 
-  const attachments = buildAttachmentRow(opts.initialAttachmentNames ?? [], (message) =>
-    showHint(message),
+  const attachments = buildAttachmentRow(
+    opts.initialAttachmentNames ?? [],
+    (message) => showHint(message),
+    {
+      initial: attachScreenshot,
+      onChange: (value) => {
+        attachScreenshot = value;
+      },
+    },
   );
   footer.append(attachments.el);
 
   const toggleRow = document.createElement("div");
   toggleRow.className = "ns-toggle-row";
-  const screenshotToggle = buildToggle("Screenshot selection", attachScreenshot, (value) => {
-    attachScreenshot = value;
-  });
-  toggleRow.append(screenshotToggle);
   if (!opts.editOnly) {
     const planToggle = buildToggle("Plan as a separate task", planFirst, (value) => {
       planFirst = value;

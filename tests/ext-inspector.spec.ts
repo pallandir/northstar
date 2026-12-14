@@ -134,12 +134,23 @@ describe("buildInspector", () => {
     });
   });
 
-  it("labels the screenshot switch Screenshot selection", () => {
+  it("attaches the selected area as a chip and lets you remove it", async () => {
     const el = mount(document.createElement("div"));
-    const { panel } = buildInspector(el, vi.fn(), vi.fn());
-    const labels = Array.from(panel.querySelectorAll(".ns-toggle-label")).map((l) => l.textContent);
-    expect(labels).toContain("Screenshot selection");
-    expect(labels).not.toContain("Attach screenshot");
+    const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+    const { panel } = buildInspector(el, onSubmit, vi.fn());
+    const labels = Array.from(panel.querySelectorAll(".ns-attach-add")).map((b) => b.textContent);
+    expect(labels).toEqual(["Add reference", "Attach selected area"]);
+    const area = must(panel.querySelectorAll<HTMLButtonElement>(".ns-attach-add")[1]);
+    area.click();
+    expect(panel.querySelector(".ns-chip-name")?.textContent).toBe("Selected area");
+    expect(area.hidden).toBe(true);
+    must(panel.querySelector<HTMLButtonElement>(".ns-chip-remove")).click();
+    expect(panel.querySelector(".ns-chip")).toBeNull();
+    area.click();
+    must(panel.querySelector("textarea")).value = "Tighten the spacing";
+    saveButton(panel).click();
+    await Promise.resolve();
+    expect(onSubmit.mock.calls[0]?.[0].attachScreenshot).toBe(true);
   });
 
   describe("saving with the keyboard", () => {

@@ -1127,3 +1127,9 @@
   width: 14px;
   height: 14px;
 }
+
+.ns-attach-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-s2);
+}
