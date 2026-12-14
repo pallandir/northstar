@@ -1,4 +1,4 @@
-import { pageKey } from "@northstar/protocol";
+import { type Attachment, pageKey } from "@northstar/protocol";
 import { resolveXPath } from "../lib/xpath.js";
 import type { PinModel } from "../messages.js";
 import { ICON_COLOR, ICON_TEXT, ICON_TRASH, ICON_WARNING, icon } from "./icons.js";
@@ -27,6 +27,8 @@ interface ActivePin {
 interface PinEditOptions {
   planFirst?: boolean;
   attachScreenshot?: boolean;
+  attachments?: Attachment[];
+  removedAttachments?: number[];
 }
 
 interface PinHandlers {
@@ -340,6 +342,7 @@ export class Surface {
             initialText: model.text,
             initialPlanFirst: model.planFirst,
             initialAttachScreenshot: model.hasScreenshot,
+            initialAttachmentNames: model.attachmentNames ?? [],
             onDelete: () => handlers.onRemove(model.key),
           },
         );

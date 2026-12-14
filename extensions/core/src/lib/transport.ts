@@ -2,6 +2,7 @@ import {
   type HandoffOutcome,
   type PostCommentsResponse,
   type Readiness,
+  type StoredAttachment,
   type TemplateId,
   type UserConfig,
   samePage,
@@ -33,6 +34,7 @@ import {
   removeItem,
   removeOrigin,
   updateItem,
+  withAttachments,
   withScreenshots,
 } from "./queue.js";
 export type ServerStatus = "open" | "in_progress" | "resolved" | "wontfix";
@@ -50,6 +52,7 @@ export interface ServerComment {
   route?: RouteInfo | null;
   target?: Target | null;
   screenshot?: string | null;
+  attachments?: StoredAttachment[];
 }
 
 type FlushCounts = Omit<SendOutcome, "woke">;
@@ -198,7 +201,7 @@ export function saveDraft(origin: string, draft: DraftRequest): Promise<QueuedRe
 
 export async function commentsForPage(origin: string, page: string): Promise<QueuedRequest[]> {
   const items = (await listForOrigin(origin)).filter((item) => samePage(item.url, page));
-  return withScreenshots(items);
+  return withAttachments(await withScreenshots(items));
 }
 
 export async function queuedForPage(origin: string, page: string): Promise<QueuedRequest[]> {
@@ -234,7 +237,7 @@ export function updateComment(
   origin: string,
   cid: string,
   text: string,
-  opts?: { planFirst?: boolean; screenshotDataUrl?: string | null },
+  opts?: Parameters<typeof updateItem>[3],
 ): Promise<void> {
   return updateItem(cid, origin, text, opts);
 }
@@ -299,6 +302,39 @@ export function flush(origin: string): Promise<FlushResult> {
   return running;
 }
 
+const MAX_CHUNK_BYTES = 12 * 1024 * 1024;
+
+type Wire = Omit<QueuedRequest, "queuedAt" | "sendingAt" | "rejection" | "attachmentNames">;
+
+function wireOf(item: QueuedRequest): Wire {
+  const {
+    queuedAt: _queuedAt,
+    sendingAt: _sendingAt,
+    rejection: _rejection,
+    attachmentNames: _attachmentNames,
+    ...draft
+  } = item;
+  return draft;
+}
+
+function chunksBySize(drafts: Wire[]): Wire[][] {
+  const chunks: Wire[][] = [];
+  let current: Wire[] = [];
+  let bytes = 0;
+  for (const draft of drafts) {
+    const size = JSON.stringify(draft).length;
+    if (current.length > 0 && bytes + size > MAX_CHUNK_BYTES) {
+      chunks.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(draft);
+    bytes += size;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
 async function flushQueue(origin: string): Promise<FlushResult> {
   const link = requireConnected(await resolveLink(origin));
   const batch = await beginSend(origin);
@@ -306,32 +342,37 @@ async function flushQueue(origin: string): Promise<FlushResult> {
     return { status: await status(origin), send: { sent: 0, rejected: 0 } };
   }
   const cids = batch.map((item) => item.cid);
-  const drafts = batch.map(
-    ({ queuedAt: _queuedAt, sendingAt: _sendingAt, rejection: _rejection, ...draft }) => draft,
-  );
+  const chunks = chunksBySize(batch.map(wireOf));
 
-  let body: PostCommentsResponse;
-  try {
-    body = parsePostBody(await callProject(link, "comments.add", { drafts }));
-  } catch (err) {
-    await releaseSending(cids);
-    throw err;
-  }
-
-  const accepted = body.accepted.map((entry) => entry.cid);
-  const known = parseRejections(body);
-  const fallback = body.rejected[0];
+  const accepted: string[] = [];
   const rejections: Record<string, Rejection> = {};
-  for (const cid of cids) {
-    if (accepted.includes(cid)) continue;
-    rejections[cid] = known[cid] ?? unconfirmed;
+  let settled = 0;
+  let firstRefusal: string | undefined;
+  for (const chunk of chunks) {
+    const chunkCids = chunk.map((draft) => draft.cid);
+    let body: PostCommentsResponse;
+    try {
+      body = parsePostBody(await callProject(link, "comments.add", { drafts: chunk }));
+    } catch (err) {
+      await finishSend(cids.slice(0, settled), accepted, rejections);
+      await releaseSending(cids.slice(settled));
+      throw err;
+    }
+    const taken = body.accepted.map((entry) => entry.cid);
+    const known = parseRejections(body);
+    accepted.push(...taken);
+    for (const cid of chunkCids) {
+      if (!taken.includes(cid)) rejections[cid] = known[cid] ?? unconfirmed;
+    }
+    firstRefusal ??= body.rejected[0]?.error;
+    settled += chunkCids.length;
   }
   await finishSend(cids, accepted, rejections);
 
   const send: FlushCounts = {
     sent: accepted.length,
     rejected: Object.keys(rejections).length,
-    reason: accepted.length === 0 && fallback ? fallback.error : undefined,
+    reason: accepted.length === 0 ? firstRefusal : undefined,
   };
   return { status: await status(origin), send };
 }

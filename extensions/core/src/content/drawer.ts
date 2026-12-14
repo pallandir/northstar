@@ -300,7 +300,7 @@ export class Drawer {
       screenshotCheckbox.type = "checkbox";
       screenshotCheckbox.checked = this.draft?.screenshot ?? pin.hasScreenshot;
       this.editShot = screenshotCheckbox;
-      screenshotRow.append(screenshotCheckbox, document.createTextNode(" Attach screenshot"));
+      screenshotRow.append(screenshotCheckbox, document.createTextNode(" Attach selected area"));
 
       const actions = document.createElement("div");
       actions.className = "ns-drawer-actions";

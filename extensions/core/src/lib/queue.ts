@@ -1,3 +1,4 @@
+import { ATTACHMENT_LIMITS, type Attachment, attachmentSchema } from "@northstar/protocol";
 import type { DraftRequest, QueuedRequest, Rejection } from "../types.js";
 import { browser } from "./browser.js";
 import { UserError } from "./errors.js";
@@ -6,6 +7,7 @@ import { originOf } from "./origins.js";
 
 const QUEUE_KEY = "northstar-queue";
 const SHOT_PREFIX = "northstar-shot:";
+const ATTACHMENT_PREFIX = "northstar-att:";
 const INTERRUPTED_AFTER_MS = 120_000;
 
 const locked = createLock();
@@ -18,6 +20,26 @@ const interrupted: Rejection = {
 
 function shotKey(cid: string): string {
   return `${SHOT_PREFIX}${cid}`;
+}
+
+function attachmentKey(cid: string): string {
+  return `${ATTACHMENT_PREFIX}${cid}`;
+}
+
+function blobKeys(cid: string): string[] {
+  return [shotKey(cid), attachmentKey(cid)];
+}
+
+function readAttachments(value: unknown): Attachment[] {
+  if (value === undefined) return [];
+  const parsed = attachmentSchema.array().safeParse(value);
+  if (!parsed.success) {
+    throw new UserError(
+      "Northstar's saved attachments are unreadable.",
+      "Delete this comment and add the files again.",
+    );
+  }
+  return parsed.data;
 }
 
 function notFound(): UserError {
@@ -58,15 +80,17 @@ function inOrigin(item: QueuedRequest, origin: string): boolean {
 export function enqueue(draft: DraftRequest): Promise<QueuedRequest> {
   return locked(async () => {
     const queue = await read();
-    const { screenshotDataUrl, ...rest } = draft;
+    const { screenshotDataUrl, attachments = [], ...rest } = draft;
     const item: QueuedRequest = {
       ...rest,
       screenshotDataUrl: null,
+      attachmentNames: attachments.map((a) => a.name),
       cid: crypto.randomUUID(),
       queuedAt: Date.now(),
     };
     const extra: Record<string, unknown> = {};
     if (screenshotDataUrl) extra[shotKey(item.cid)] = screenshotDataUrl;
+    if (attachments.length > 0) extra[attachmentKey(item.cid)] = attachments;
     await write([...queue, item], extra);
     return item;
   });
@@ -104,13 +128,25 @@ export async function withScreenshots(items: QueuedRequest[]): Promise<QueuedReq
   });
 }
 
+export async function withAttachments(items: QueuedRequest[]): Promise<QueuedRequest[]> {
+  const keys = items
+    .filter((item) => item.attachmentNames?.length)
+    .map((i) => attachmentKey(i.cid));
+  if (keys.length === 0) return items;
+  const stored = await browser.storage.local.get(keys);
+  return items.map((item) => {
+    const files = readAttachments(stored[attachmentKey(item.cid)]);
+    return files.length > 0 ? { ...item, attachments: files } : item;
+  });
+}
+
 export function removeItem(cid: string, origin: string): Promise<void> {
   return locked(async () => {
     const queue = await read();
     const item = queue.find((c) => c.cid === cid);
     if (!item || !inOrigin(item, origin)) throw notFound();
     await write(queue.filter((c) => c.cid !== cid));
-    await browser.storage.local.remove(shotKey(cid));
+    await browser.storage.local.remove(blobKeys(cid));
   });
 }
 
@@ -119,7 +155,8 @@ export function removeOrigin(origin: string): Promise<void> {
     const queue = await read();
     const gone = queue.filter((item) => inOrigin(item, origin));
     await write(queue.filter((item) => !inOrigin(item, origin)));
-    if (gone.length > 0) await browser.storage.local.remove(gone.map((item) => shotKey(item.cid)));
+    if (gone.length > 0)
+      await browser.storage.local.remove(gone.flatMap((item) => blobKeys(item.cid)));
   });
 }
 
@@ -127,7 +164,12 @@ export function updateItem(
   cid: string,
   origin: string,
   text: string,
-  opts: { planFirst?: boolean; screenshotDataUrl?: string | null } = {},
+  opts: {
+    planFirst?: boolean;
+    screenshotDataUrl?: string | null;
+    addAttachments?: Attachment[];
+    removeAttachments?: number[];
+  } = {},
 ): Promise<void> {
   return locked(async () => {
     const queue = await read();
@@ -145,8 +187,29 @@ export function updateItem(
       item.attachScreenshot = true;
     }
     if (opts.screenshotDataUrl === null) item.attachScreenshot = false;
+    const changesFiles = Boolean(opts.addAttachments?.length || opts.removeAttachments?.length);
+    if (changesFiles) {
+      const stored = await browser.storage.local.get(attachmentKey(cid));
+      const removed = new Set(opts.removeAttachments ?? []);
+      const next = [
+        ...readAttachments(stored[attachmentKey(cid)]).filter((_, index) => !removed.has(index)),
+        ...(opts.addAttachments ?? []),
+      ];
+      if (next.length > ATTACHMENT_LIMITS.count) {
+        throw new UserError(
+          `At most ${ATTACHMENT_LIMITS.count} files fit on one comment.`,
+          "Remove a file first.",
+          "input",
+        );
+      }
+      item.attachmentNames = next.map((a) => a.name);
+      if (next.length > 0) extra[attachmentKey(cid)] = next;
+    }
     await write(queue, extra);
     if (opts.screenshotDataUrl === null) await browser.storage.local.remove(shotKey(cid));
+    if (changesFiles && !item.attachmentNames?.length) {
+      await browser.storage.local.remove(attachmentKey(cid));
+    }
   });
 }
 
@@ -159,7 +222,7 @@ export function beginSend(origin: string): Promise<QueuedRequest[]> {
     );
     for (const item of batch) item.sendingAt = now;
     if (batch.length > 0) await write(queue);
-    return withScreenshots(batch);
+    return withAttachments(await withScreenshots(batch));
   });
 }
 
@@ -182,7 +245,7 @@ export function finishSend(
       next.push(item);
     }
     await write(next);
-    if (accepted.length > 0) await browser.storage.local.remove(accepted.map(shotKey));
+    if (accepted.length > 0) await browser.storage.local.remove(accepted.flatMap(blobKeys));
   });
 }
 

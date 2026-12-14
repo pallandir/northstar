@@ -1,15 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { DRAFT_FIX, type Rejection, pageKey } from "@northstar/protocol";
+import {
+  AttachmentRejected,
+  DRAFT_FIX,
+  type Rejection,
+  type StoredAttachment,
+  pageKey,
+} from "@northstar/protocol";
 import { lock } from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
+import { type CleanAttachment, cleanAttachments } from "./lib/attachments.js";
 import { resolveInside } from "./lib/paths.js";
 import type { Comment, CommentStatus, DeferredComment, Draft, Resolution } from "./types.js";
 
 const STORE_DIR = ".northstar";
 const STORE_JSON = join(STORE_DIR, "design-comments.json");
 const SHOTS_DIR = join(STORE_DIR, "design-shots");
+const ATTACHMENTS_DIR = join(STORE_DIR, "design-attachments");
 const DEFERRED_JSON = join(STORE_DIR, "northstar-deferred.json");
 const LEGACY_MIRRORS = ["design-comments.md", "northstar-deferred.md"];
 const LOCK_DIR = join(STORE_DIR, "store.lock");
@@ -60,6 +68,7 @@ export class CommentStore {
   private readonly storeDir: string;
   private readonly storePath: string;
   private readonly shotsPath: string;
+  private readonly attachmentsPath: string;
   private readonly deferredPath: string;
   private readonly lockPath: string;
   private writeQueue: Promise<void> = Promise.resolve();
@@ -73,6 +82,7 @@ export class CommentStore {
     this.storeDir = join(root, STORE_DIR);
     this.storePath = join(root, STORE_JSON);
     this.shotsPath = join(root, SHOTS_DIR);
+    this.attachmentsPath = join(root, ATTACHMENTS_DIR);
     this.deferredPath = join(root, DEFERRED_JSON);
     this.lockPath = join(root, LOCK_DIR);
   }
@@ -129,12 +139,36 @@ export class CommentStore {
             outcomes.push({ ok: false, rejection });
             continue;
           }
+          let clean: CleanAttachment[];
+          try {
+            clean = await cleanAttachments(draft.attachments ?? []);
+          } catch (error) {
+            if (!(error instanceof AttachmentRejected)) throw error;
+            outcomes.push({
+              ok: false,
+              rejection: {
+                cid: draft.cid,
+                field: "attachments",
+                error: error.message,
+                fix: error.fix,
+              },
+            });
+            continue;
+          }
           const id = `c-${randomUUID().slice(0, 8)}`;
           const screenshot = draft.screenshotDataUrl
             ? await this.saveShot(id, draft.screenshotDataUrl)
             : null;
           if (screenshot) savedShots.push(resolve(this.storeRoot, screenshot));
-          const comment = buildComment(id, draft, screenshot, this.relativeSource(draft));
+          const attachments = await this.saveAttachments(id, clean);
+          for (const file of attachments) savedShots.push(resolve(this.storeRoot, file.path));
+          const comment = buildComment(
+            id,
+            draft,
+            screenshot,
+            attachments,
+            this.relativeSource(draft),
+          );
           comments.push(comment);
           outcomes.push({ ok: true, comment, duplicate: false });
           added += 1;
@@ -355,17 +389,37 @@ export class CommentStore {
     return relative(this.root, file);
   }
 
+  private async saveAttachments(id: string, files: CleanAttachment[]): Promise<StoredAttachment[]> {
+    if (files.length === 0) return [];
+    await mkdir(this.attachmentsPath, { recursive: true });
+    await refuseSymlink(this.attachmentsPath);
+    const saved: StoredAttachment[] = [];
+    for (const [index, file] of files.entries()) {
+      const target = join(this.attachmentsPath, `${id}-${index + 1}.${file.extension}`);
+      await writeNoLinks(target, file.bytes);
+      saved.push({ name: file.name, path: relative(this.root, target) });
+    }
+    return saved;
+  }
+
   private async removeShots(removed: Comment[]): Promise<void> {
     for (const comment of removed) {
-      if (!comment.screenshot) continue;
-      const file = resolve(this.storeRoot, comment.screenshot);
-      if (!file.startsWith(this.shotsPath + sep)) {
-        throw new Error(
-          `The comment store lists a screenshot outside ${this.shotsPath}: ${comment.screenshot}. Remove that entry from ${this.storePath}.`,
-        );
+      if (comment.screenshot)
+        await this.removeStored(comment.screenshot, this.shotsPath, "screenshot");
+      for (const file of comment.attachments ?? []) {
+        await this.removeStored(file.path, this.attachmentsPath, "attachment");
       }
-      await rm(file, { force: true });
     }
+  }
+
+  private async removeStored(path: string, folder: string, label: string): Promise<void> {
+    const file = resolve(this.storeRoot, path);
+    if (!file.startsWith(folder + sep)) {
+      throw new Error(
+        `The comment store lists a ${label} outside ${folder}: ${path}. Remove that entry from ${this.storePath}.`,
+      );
+    }
+    await rm(file, { force: true });
   }
 
   private async readComments(fresh = false): Promise<Comment[]> {
@@ -467,6 +521,7 @@ function buildComment(
   id: string,
   draft: Draft,
   screenshot: string | null,
+  attachments: StoredAttachment[],
   source: Comment["source"],
 ): Comment {
   const comment: Comment = {
@@ -487,6 +542,7 @@ function buildComment(
     attachScreenshot: draft.attachScreenshot ?? false,
     planFirst: draft.planFirst ?? false,
   };
+  if (attachments.length > 0) comment.attachments = attachments;
   if (draft.schemaVersion) comment.schemaVersion = draft.schemaVersion;
   if (draft.intent) comment.intent = draft.intent;
   if (draft.locate) comment.locate = draft.locate;

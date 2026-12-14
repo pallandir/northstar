@@ -51,6 +51,9 @@ export function buildHandoffMarkdown(requests: QueuedRequest[]): string {
     if (r.attachScreenshot && r.screenshotDataUrl && isDataImageUrl(r.screenshotDataUrl)) {
       lines.push("", `![item ${i + 1}](${r.screenshotDataUrl})`);
     }
+    for (const file of r.attachments ?? []) {
+      lines.push("", `![${altText(file.name)}](${file.dataUrl})`);
+    }
     lines.push("");
   });
 
@@ -93,6 +96,10 @@ function safeHost(url: string): string {
   } catch {
     return "frontend";
   }
+}
+
+function altText(name: string): string {
+  return name.replace(/[[\]\\]/g, "\\$&");
 }
 
 function isDataImageUrl(s: string): boolean {

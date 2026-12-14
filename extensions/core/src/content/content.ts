@@ -1,4 +1,4 @@
-import { START_LINE, pageKey } from "@northstar/protocol";
+import { type Attachment, START_LINE, pageKey } from "@northstar/protocol";
 import { browser } from "../lib/browser.js";
 import { UserError } from "../lib/errors.js";
 import { isLocalUrl } from "../lib/origins.js";
@@ -37,6 +37,13 @@ interface Instance {
 
 type Answer = Extract<Response, { ok: true }>;
 
+interface EditOptions {
+  planFirst?: boolean;
+  attachScreenshot?: boolean;
+  attachments?: Attachment[];
+  removedAttachments?: number[];
+}
+
 const REFRESH_POLL_MS = 5000;
 const STYLE_ALLOWLIST = new Set(["color", "background-color", "border-color"]);
 
@@ -48,6 +55,7 @@ interface ContentState {
   gen: number;
   active: boolean;
   picking: boolean;
+  pickShortcut: string | null;
   modalOpen: boolean;
   sending: boolean;
   drawerOpen: boolean;
@@ -80,6 +88,7 @@ function init(): Instance {
     gen: 0,
     active: false,
     picking: true,
+    pickShortcut: null,
     modalOpen: false,
     sending: false,
     drawerOpen: false,
@@ -166,6 +175,7 @@ function init(): Instance {
   const onMessage = (message: Message) => {
     if (message.type === "set-active") setActive(message.on);
     if (message.type === "refresh") void run(refresh);
+    if (message.type === "toggle-picking" && st.active) setPicking(!st.picking);
   };
   browser.runtime.onMessage.addListener(onMessage);
 
@@ -185,11 +195,8 @@ function init(): Instance {
 
   const pinHandlers = {
     onRemove: (key: string) => void run(() => removePin(key)),
-    onEdit: (
-      key: string,
-      text: string,
-      opts?: { planFirst?: boolean; attachScreenshot?: boolean },
-    ) => run(() => editComment(key, text, opts)),
+    onEdit: (key: string, text: string, opts?: EditOptions) =>
+      run(() => editComment(key, text, opts)),
   };
 
   surface.watchMissing((keys) => {
@@ -228,6 +235,7 @@ function init(): Instance {
       });
       tracker.check();
       void run(refresh);
+      void run(loadShortcut);
       startPolling();
     } else {
       stopPolling();
@@ -274,6 +282,7 @@ function init(): Instance {
     closeInspector: () => surface.closeInspector(),
     hasSelection: () => surface.selected() !== null,
     clearSelection: () => surface.setSelection(null),
+    stopPicking: () => setPicking(false),
     onHover: (target) => surface.highlightHover(target),
     onPick: pick,
   });
@@ -357,6 +366,11 @@ function init(): Instance {
     }
   }
 
+  async function loadShortcut(): Promise<void> {
+    st.pickShortcut = (await call({ type: "get-shortcut" })).shortcut ?? null;
+    render();
+  }
+
   async function handleDismissNotice(commentId: string): Promise<void> {
     await call({ type: "dismiss-notice", commentId });
     await refresh();
@@ -425,11 +439,7 @@ function init(): Instance {
     downloadHandoff(comments);
   }
 
-  async function editComment(
-    cid: string,
-    text: string,
-    opts?: { planFirst?: boolean; attachScreenshot?: boolean },
-  ): Promise<void> {
+  async function editComment(cid: string, text: string, opts?: EditOptions): Promise<void> {
     let screenshotDataUrl: string | null | undefined;
     if (opts?.attachScreenshot === true) {
       const pin = st.lastPins.find((p) => p.key === cid);
@@ -451,6 +461,8 @@ function init(): Instance {
       text,
       planFirst: opts?.planFirst,
       screenshotDataUrl,
+      addAttachments: opts?.attachments,
+      removeAttachments: opts?.removedAttachments,
     });
     await refresh();
   }
@@ -536,6 +548,7 @@ function init(): Instance {
       drawerOpen: st.drawerOpen,
       lastSend: st.lastSend,
       picking: st.picking,
+      pickShortcut: st.pickShortcut,
       problem: st.problem,
     });
     drawer?.render(pins, drawerCtx(), notices);

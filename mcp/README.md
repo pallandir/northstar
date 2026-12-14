@@ -74,7 +74,9 @@ the full list of tools.
 | `clear_resolved()` | Remove every resolved and wontfix comment. |
 
 The `resolve-comments` prompt (`/mcp__northstar-comments__resolve-comments` in Claude Code)
-runs the whole list, get and resolve flow. The design work is prompts too: `brief`,
+runs the whole list, get and resolve flow. `figma-comments` does the same for the open
+comments on a Figma file, through the Figma MCP server that must already be connected to
+the session, and stops with an install message when it is not. The design work is prompts too: `brief`,
 `direct`, `system`, `compose`, `critique`, `polish`, `build`, `refine`, `finish`,
 `adapt` and `modernise`. The canon is served as resources under `northstar://canon/`,
 with a small map at `northstar://canon/index`.
