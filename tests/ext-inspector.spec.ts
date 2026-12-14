@@ -253,6 +253,18 @@ describe("buildInspector", () => {
       expect(el.textContent).toBe("Save changes");
     });
 
+    it("keeps the original text on the page while the editor is empty", () => {
+      const el = mount(document.createElement("span"));
+      el.textContent = "Submit";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      type(panel, "Save changes");
+      type(panel, "");
+      expect(el.textContent).toBe("Submit");
+      type(panel, "Send");
+      expect(el.textContent).toBe("Send");
+    });
+
     it("previews bold and a new line on the page", () => {
       const el = mount(document.createElement("p"));
       el.textContent = "Welcome";

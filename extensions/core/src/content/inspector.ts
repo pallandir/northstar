@@ -572,6 +572,10 @@ function buildTextTab(el: HTMLElement): TabController {
   };
   const apply = () => {
     if (!isLeaf) return;
+    if (editor.getText().trim() === "") {
+      revert();
+      return;
+    }
     for (const format of natives) el.style[format.style] = format.neutral;
     el.replaceChildren(
       ...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)),
