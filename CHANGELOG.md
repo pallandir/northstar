@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-14
+
+### Added
+
+- A toggle picking shortcut, Alt+Shift+C by default and rebindable, and Esc now leaves picking.
+- Comments take up to four PNG, JPG or SVG references and an attached selected area chip. SVGs are sanitized in the browser and again on the server.
+- A `figma-comments` prompt that fixes comments through your own connected Figma server.
+
+### Fixed
+
+- Clearing the Text tab keeps the original text on the page.
+
 ## [2.8.0] - 2026-12-10
 
 ### Fixed
