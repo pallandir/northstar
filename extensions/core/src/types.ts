@@ -1,3 +1,5 @@
+import type { Attachment } from "@northstar/protocol";
+
 export interface SourceLocation {
   path: string;
   line: number;
@@ -96,6 +98,7 @@ export interface DraftRequest {
   target: Target | null;
   screenshotDataUrl: string | null;
   attachScreenshot: boolean;
+  attachments?: Attachment[];
   planFirst?: boolean;
   schemaVersion?: number;
   intent?: Intent;
@@ -112,6 +115,7 @@ export interface Rejection {
 
 export interface QueuedRequest extends DraftRequest {
   cid: string;
+  attachmentNames?: string[];
   queuedAt: number;
   sendingAt?: number;
   rejection?: Rejection;

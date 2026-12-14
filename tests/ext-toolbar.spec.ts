@@ -398,6 +398,14 @@ describe("Toolbar tooltips", () => {
     expect(buttonByTip("Close the comments panel")).toBeTruthy();
   });
 
+  it("the pick toggle shows the bound shortcut and omits it when none is bound", () => {
+    const toolbar = new Toolbar(fakeSurface(), handlers());
+    toolbar.render(state({ picking: true, pickShortcut: "Alt+Shift+C" }));
+    expect(buttonByTip("Picking is on").dataset.tip).toMatch(/\(Alt\+Shift\+C\)$/);
+    toolbar.render(state({ picking: true, pickShortcut: null }));
+    expect(buttonByTip("Picking is on").dataset.tip).not.toMatch(/\(/);
+  });
+
   it("Send explains why it is disabled, and counts what it will send", () => {
     const toolbar = new Toolbar(fakeSurface(), handlers());
     const send = () =>

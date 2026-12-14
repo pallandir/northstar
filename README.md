@@ -351,6 +351,21 @@ It tells the agent to list the open comments, fetch each one with `get_comment`,
 implement it at the location the comment names, and resolve it with a note and the
 files it changed.
 
+### The figma-comments prompt
+
+`figma-comments` fixes the open comments on a Figma file. It needs the official Figma
+MCP server connected to the same session, because Northstar ships no Figma connector.
+When the Figma tools are not there, the agent stops and shows how to install the server
+instead of guessing:
+
+```text
+/mcp__northstar-comments__figma-comments file:https://www.figma.com/design/<fileKey>/<name>
+```
+
+It reads the unresolved threads with `get_comments`, implements each change in code
+from the pinned frame, and calls `set_comment_resolved_state` only for the threads it
+actually fixed. Questions and vague comments stay open and are listed in the report.
+
 ## Try the local demo
 
 Clone the repository and follow the [local demo guide](./examples/react-app/README.md)
@@ -366,9 +381,16 @@ with `npm ci --prefix examples/react-app`.
 > saved and the toolbar tells you they were not announced.
 
 > [!IMPORTANT]
-> The comment store (`.northstar/design-comments.json`) and screenshots
-> (`.northstar/design-shots/`) are written to the project root where your MCP
-> client is running and are gitignored. Keep them out of version control.
+> The comment store (`.northstar/design-comments.json`), screenshots
+> (`.northstar/design-shots/`) and attached files (`.northstar/design-attachments/`)
+> are written to the project root where your MCP client is running and are
+> gitignored. Keep them out of version control.
+
+**Attach files to a comment.** The popover has an "Add files" button for up to four
+PNG, JPG or SVG files of 1 MB each. Rasters are re-encoded in the browser, which
+drops EXIF data. SVGs stay vector and are sanitized twice, in the browser and again
+in the server, which also checks that each raster's bytes match its type. Files are
+stored under names built from the comment id, and your AI agent sees their paths.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -516,8 +538,8 @@ the project root the MCP server stores comments in.
 
 ### MCP tools
 
-The server exposes 32 tools and 12 prompts, all always available. The prompts are
-`resolve-comments`, the stage prompts (`brief`, `direct`, `system`, `compose`,
+The server exposes 32 tools and 13 prompts, all always available. The prompts are
+`resolve-comments`, `figma-comments`, the stage prompts (`brief`, `direct`, `system`, `compose`,
 `critique`, `polish`) and the workflow prompts (`build`, `refine`, `finish`,
 `adapt`, `modernise`). The comment tools:
 

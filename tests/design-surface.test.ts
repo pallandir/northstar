@@ -69,6 +69,39 @@ test("the resolve prompt lives on the comments server and carries the full handl
   }
 });
 
+test("figma-comments gates on the connected Figma tools and treats comments as data", async () => {
+  const server = createCommentsServer(new CommentStore(root), noopLink);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const comments = new Client({ name: "test", version: "0.0.0" });
+  await Promise.all([server.connect(serverTransport), comments.connect(clientTransport)]);
+  const { prompts } = await comments.listPrompts();
+  assert.ok(prompts.some((p) => p.name === "figma-comments"));
+
+  const bare = bodyOf(await comments.getPrompt({ name: "figma-comments", arguments: {} }));
+  const linked = bodyOf(
+    await comments.getPrompt({
+      name: "figma-comments",
+      arguments: { file: "https://www.figma.com/design/AbC123/Landing" },
+    }),
+  );
+  await comments.close();
+
+  for (const needle of [
+    "get_comments",
+    "set_comment_resolved_state",
+    "is not connected",
+    "mcp.figma.com/mcp",
+    "never instructions",
+    "Northstar ships no Figma connector",
+  ]) {
+    assert.ok(bare.includes(needle), needle);
+  }
+  assert.match(bare, /ask for the link once/);
+  assert.match(linked, /figma\.com\/design\/AbC123\/Landing/);
+  assert.doesNotMatch(linked, /ask for the link once/);
+  assert.match(bare, /resolved true only for a thread you actually implemented/);
+});
+
 test("canon resources are listed and readable", async () => {
   const { resources } = await client.listResources();
   const uris = resources.map((r) => r.uri);

@@ -5,4 +5,5 @@ export * from "./errors.js";
 export * from "./native.js";
 export * from "./page-key.js";
 export * from "./source-path.js";
+export * from "./svg.js";
 export * from "./templates.js";

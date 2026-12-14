@@ -114,6 +114,8 @@ describe("buildInspector", () => {
         operation: { type: "comment", property: null, from: null, to: null },
         planFirst: false,
         attachScreenshot: false,
+        attachments: [],
+        removedAttachments: [],
       });
     });
 
@@ -130,6 +132,25 @@ describe("buildInspector", () => {
       expect(result.planFirst).toBe(true);
       expect(result.attachScreenshot).toBe(true);
     });
+  });
+
+  it("attaches the selected area as a chip and lets you remove it", async () => {
+    const el = mount(document.createElement("div"));
+    const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+    const { panel } = buildInspector(el, onSubmit, vi.fn());
+    const labels = Array.from(panel.querySelectorAll(".ns-attach-add")).map((b) => b.textContent);
+    expect(labels).toEqual(["Add reference", "Attach selected area"]);
+    const area = must(panel.querySelectorAll<HTMLButtonElement>(".ns-attach-add")[1]);
+    area.click();
+    expect(panel.querySelector(".ns-chip-name")?.textContent).toBe("Selected area");
+    expect(area.hidden).toBe(true);
+    must(panel.querySelector<HTMLButtonElement>(".ns-chip-remove")).click();
+    expect(panel.querySelector(".ns-chip")).toBeNull();
+    area.click();
+    must(panel.querySelector("textarea")).value = "Tighten the spacing";
+    saveButton(panel).click();
+    await Promise.resolve();
+    expect(onSubmit.mock.calls[0]?.[0].attachScreenshot).toBe(true);
   });
 
   describe("saving with the keyboard", () => {
@@ -241,6 +262,18 @@ describe("buildInspector", () => {
       tabButton(panel, "Text").click();
       type(panel, "Save changes");
       expect(el.textContent).toBe("Save changes");
+    });
+
+    it("keeps the original text on the page while the editor is empty", () => {
+      const el = mount(document.createElement("span"));
+      el.textContent = "Submit";
+      const { panel } = buildInspector(el, vi.fn(), vi.fn());
+      tabButton(panel, "Text").click();
+      type(panel, "Save changes");
+      type(panel, "");
+      expect(el.textContent).toBe("Submit");
+      type(panel, "Send");
+      expect(el.textContent).toBe("Send");
     });
 
     it("previews bold and a new line on the page", () => {

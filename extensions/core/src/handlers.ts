@@ -1,5 +1,6 @@
 import { boundOrigin, isOn, logFailure, refreshTitle, turnOff } from "./activation.js";
 import { chooseProject, reportSources } from "./lib/bridge.js";
+import { browser } from "./lib/browser.js";
 import { captureRegion } from "./lib/capture.js";
 import { UserError, toFailure } from "./lib/errors.js";
 import { isLocalFile, isLocalHtmlFile, isLocalUrl, originOf } from "./lib/origins.js";
@@ -85,6 +86,7 @@ async function dispatch(message: Message, sender: chrome.runtime.MessageSender):
   switch (message.type) {
     case "set-active":
     case "refresh":
+    case "toggle-picking":
       throw new UserError(
         "Northstar received a message meant for the page.",
         "Reload the page.",
@@ -93,6 +95,11 @@ async function dispatch(message: Message, sender: chrome.runtime.MessageSender):
     case "sync-active": {
       const tab = senderTab(sender);
       return { ok: true, active: await isOn(tab.id) };
+    }
+    case "get-shortcut": {
+      const commands = await browser.commands.getAll();
+      const bound = commands.find((command) => command.name === "toggle-picking")?.shortcut;
+      return { ok: true, shortcut: bound || null };
     }
     case "deactivate":
       await turnOff(senderTab(sender).id);
@@ -146,6 +153,8 @@ async function dispatch(message: Message, sender: chrome.runtime.MessageSender):
       await updateComment(tab.origin, message.cid, message.text, {
         planFirst: message.planFirst,
         screenshotDataUrl: message.screenshotDataUrl,
+        addAttachments: message.addAttachments,
+        removeAttachments: message.removeAttachments,
       });
       return { ok: true, status: await status(tab.origin) };
     }

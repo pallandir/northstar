@@ -47,6 +47,10 @@ export const base = {
       suggested_key: { default: "Alt+Shift+A", mac: "Alt+Shift+A" },
       description: "Send the selection or your comments to your AI agent",
     },
+    "toggle-picking": {
+      suggested_key: { default: "Alt+Shift+C", mac: "Alt+Shift+C" },
+      description: "Turn element picking on or off",
+    },
   },
   options_ui: { page: "src/options/options.html", open_in_tab: true },
 };

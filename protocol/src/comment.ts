@@ -10,6 +10,10 @@ export const LIMITS = {
   note: 2_000,
 } as const;
 
+export const ATTACHMENT_LIMITS = { count: 4, bytes: 1_000_000, name: 120 } as const;
+export const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/svg+xml"] as const;
+export type AttachmentType = (typeof ATTACHMENT_TYPES)[number];
+
 const singleLine = (max: number) =>
   z
     .string()
@@ -174,6 +178,25 @@ export const screenshotDataUrlSchema = z
     "must be a png, jpeg or webp data url",
   );
 
+export const attachmentSchema = z
+  .object({
+    name: singleLine(ATTACHMENT_LIMITS.name).refine((n) => n.trim() !== "", "must not be empty"),
+    dataUrl: z
+      .string()
+      .max(Math.ceil(ATTACHMENT_LIMITS.bytes / 3) * 4 + 40)
+      .regex(
+        /^data:(image\/png|image\/jpeg|image\/svg\+xml);base64,[A-Za-z0-9+/]*={0,2}$/,
+        "must be a png, jpeg or svg data url",
+      ),
+  })
+  .strict();
+export type Attachment = z.infer<typeof attachmentSchema>;
+
+export interface StoredAttachment {
+  name: string;
+  path: string;
+}
+
 const httpUrl = z
   .string()
   .max(LIMITS.url)
@@ -200,6 +223,7 @@ export const draftSchema = z
     target: targetSchema.nullish(),
     screenshotDataUrl: screenshotDataUrlSchema.nullish(),
     attachScreenshot: z.boolean().optional(),
+    attachments: z.array(attachmentSchema).max(ATTACHMENT_LIMITS.count).optional(),
     planFirst: z.boolean().optional(),
     schemaVersion: z.number().int().min(1).max(99).optional(),
     intent: intentSchema.optional(),
@@ -225,6 +249,7 @@ export interface Comment {
   target: Target | null;
   screenshot: string | null;
   attachScreenshot: boolean;
+  attachments?: StoredAttachment[];
   planFirst: boolean;
   cid: string;
   schemaVersion?: number;

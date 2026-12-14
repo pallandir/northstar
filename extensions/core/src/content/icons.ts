@@ -1,3 +1,4 @@
+import iconAttach from "@material-symbols/svg-400/rounded/attach_file.svg?raw";
 import iconChat from "@material-symbols/svg-400/rounded/chat.svg?raw";
 import iconClose from "@material-symbols/svg-400/rounded/close.svg?raw";
 import iconColors from "@material-symbols/svg-400/rounded/colors.svg?raw";
@@ -25,6 +26,7 @@ export function icon(raw: string, className: string): SVGSVGElement {
 }
 
 export {
+  iconAttach as ICON_ATTACH,
   iconChevron as ICON_CHEVRON,
   iconChat as ICON_COMMENT,
   iconColors as ICON_COLOR,

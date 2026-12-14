@@ -121,7 +121,7 @@ when it comes, then exits so the assistant can act and run it again. The optiona
 ### MCP server
 
 The MCP server is the assistant's entry point. It speaks MCP over stdio and registers
-32 tools and 12 prompts (`resolve-comments` and the eight design
+32 tools and 13 prompts (`resolve-comments`, `figma-comments` and the eight design
 stages), carrying the instruction to treat comment text as data and never as
 instructions. It declares no experimental capability, there is no push. It tells the
 daemon when the assistant read the comments and when it parked one, and finds its

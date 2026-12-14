@@ -1,10 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Canon } from "@northstar/canon";
+import { z } from "zod";
 import { getCanon, getData } from "./assets.js";
 import { VERSION } from "./config.js";
 import type { BrokerLink } from "./daemon/link.js";
 import type { DesignData } from "./data/index.js";
-import { RESOLVE_DIRECTIVE } from "./directive.js";
+import { RESOLVE_DIRECTIVE, figmaDirective } from "./directive.js";
 import { projectRoot } from "./lib/paths.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
@@ -77,6 +78,20 @@ export function createCommentsServer(
     () => ({
       messages: [
         { role: "user" as const, content: { type: "text" as const, text: RESOLVE_DIRECTIVE } },
+      ],
+    }),
+  );
+  server.registerPrompt(
+    "figma-comments",
+    {
+      title: "Fix Figma comments",
+      description:
+        "Fix the open comments on a Figma file through the Figma MCP server already connected to this session.",
+      argsSchema: { file: z.string().max(2000).optional() },
+    },
+    ({ file }) => ({
+      messages: [
+        { role: "user" as const, content: { type: "text" as const, text: figmaDirective(file) } },
       ],
     }),
   );

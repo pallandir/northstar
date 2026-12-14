@@ -58,7 +58,13 @@ test("every rule id named in the framework, skill and references exists", () => 
   }
 });
 
-const externalTools = new Set(["get_variable_defs", "get_design_context", "search_design_system"]);
+const externalTools = new Set([
+  "get_variable_defs",
+  "get_design_context",
+  "search_design_system",
+  "get_comments",
+  "set_comment_resolved_state",
+]);
 
 function registeredTools(): Set<string> {
   const tools = join(canon.root, "..", "mcp", "src", "tools");

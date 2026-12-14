@@ -1,4 +1,11 @@
-import type { HandoffOutcome, Readiness, TemplateId } from "@northstar/protocol";
+import {
+  ATTACHMENT_LIMITS,
+  type Attachment,
+  type HandoffOutcome,
+  type Readiness,
+  type TemplateId,
+  attachmentSchema,
+} from "@northstar/protocol";
 import { UserError } from "./lib/errors.js";
 import type { Failure } from "./lib/errors.js";
 import type { DraftRequest, OperationType, QueuedRequest, Rect, Rejection } from "./types.js";
@@ -22,6 +29,7 @@ export interface PinModel {
   target: string;
   planFirst: boolean;
   hasScreenshot: boolean;
+  attachmentNames?: string[];
   operation?: PinOperation;
   sending?: boolean;
   rejection?: Rejection;
@@ -73,7 +81,9 @@ export interface QueueStatus {
 export type Message =
   | { type: "set-active"; on: boolean }
   | { type: "refresh" }
+  | { type: "toggle-picking" }
   | { type: "sync-active" }
+  | { type: "get-shortcut" }
   | { type: "deactivate" }
   | { type: "choose-project"; root: string }
   | { type: "capture-region"; rect: Rect; dpr: number }
@@ -88,6 +98,8 @@ export type Message =
       text: string;
       planFirst?: boolean;
       screenshotDataUrl?: string | null;
+      addAttachments?: Attachment[];
+      removeAttachments?: number[];
     }
   | { type: "flush" }
   | { type: "copy-line" }
@@ -108,6 +120,7 @@ export type Response =
       problem?: ProblemNote | null;
       comments?: QueuedRequest[];
       active?: boolean;
+      shortcut?: string | null;
     }
   | Failure;
 
@@ -164,6 +177,21 @@ function parseDraft(value: unknown): DraftRequest {
   return value as unknown as DraftRequest;
 }
 
+function parseAttachments(value: unknown): Attachment[] | undefined {
+  if (value === undefined) return undefined;
+  const parsed = attachmentSchema.array().max(ATTACHMENT_LIMITS.count).safeParse(value);
+  if (!parsed.success) throw invalid("addAttachments is not a list of attachments");
+  return parsed.data;
+}
+
+function parseIndexes(value: unknown): number[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.every((n) => Number.isInteger(n) && n >= 0)) {
+    throw invalid("removeAttachments must be a list of indexes");
+  }
+  return value as number[];
+}
+
 export function parseMessage(raw: unknown): Message {
   if (!isRecord(raw)) throw invalid("message is not an object");
   switch (raw.type) {
@@ -171,7 +199,9 @@ export function parseMessage(raw: unknown): Message {
       if (typeof raw.on !== "boolean") throw invalid("on must be a boolean");
       return { type: "set-active", on: raw.on };
     case "refresh":
+    case "toggle-picking":
     case "sync-active":
+    case "get-shortcut":
     case "deactivate":
     case "clear-all":
     case "queue-status":
@@ -207,6 +237,8 @@ export function parseMessage(raw: unknown): Message {
         text: text(raw, "text"),
         planFirst: optionalBoolean(raw, "planFirst"),
         screenshotDataUrl: shot,
+        addAttachments: parseAttachments(raw.addAttachments),
+        removeAttachments: parseIndexes(raw.removeAttachments),
       };
     }
     case "dismiss-notice":

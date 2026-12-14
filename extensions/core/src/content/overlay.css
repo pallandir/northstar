@@ -1068,3 +1068,68 @@
   gap: var(--ns-s2);
   margin-top: var(--ns-s2);
 }
+
+.ns-attach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ns-s2);
+  margin-bottom: var(--ns-s2);
+}
+
+.ns-attach-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ns-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ns-s1);
+  max-width: 160px;
+  padding: 2px 4px 2px var(--ns-s2);
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-radius-pill);
+  background: var(--ns-bg-sunken);
+  font-size: var(--ns-fs-sm);
+}
+
+.ns-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ns-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ns-radius-pill);
+  background: transparent;
+  color: var(--ns-text-muted);
+  cursor: pointer;
+}
+
+.ns-chip-remove:hover {
+  background: var(--ns-bg-hover);
+  color: var(--ns-text);
+}
+
+.ns-chip-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.ns-attach-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-s2);
+}

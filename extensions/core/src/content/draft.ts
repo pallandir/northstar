@@ -37,6 +37,7 @@ export function buildDraft(
     target,
     screenshotDataUrl: screenshot,
     attachScreenshot: payload.attachScreenshot,
+    attachments: payload.attachments,
     planFirst: payload.planFirst,
     schemaVersion: 2,
     intent: deriveIntent(payload.operation),

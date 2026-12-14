@@ -10,6 +10,8 @@ import { handle } from "./handlers.js";
 import { browser } from "./lib/browser.js";
 import { COMMAND, installMenus, onMenuClick, runSend } from "./send-menu.js";
 
+const TOGGLE_COMMAND = "toggle-picking";
+
 const activation = createActivation(contentScript);
 
 browser.runtime.onInstalled.addListener(() => {
@@ -30,6 +32,7 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
 
 browser.commands.onCommand.addListener((command, tab) => {
   if (command === COMMAND) logFailure("send command", runSend(tab));
+  if (command === TOGGLE_COMMAND) logFailure("toggle command", activation.togglePicking(tab));
 });
 
 browser.action.onClicked.addListener((tab) => {
