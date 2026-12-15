@@ -9,6 +9,7 @@ import contentScript from "./content/content.ts?script";
 import { handle } from "./handlers.js";
 import { browser } from "./lib/browser.js";
 import { COMMAND, installMenus, onMenuClick, runSend } from "./send-menu.js";
+import { applyUpdate } from "./update.js";
 
 const TOGGLE_COMMAND = "toggle-picking";
 
@@ -24,6 +25,10 @@ browser.runtime.onStartup.addListener(() => {
   logFailure("badge", initBadge());
   logFailure("titles", refreshActiveTitles());
   logFailure("menus", installMenus());
+});
+
+browser.runtime.onUpdateAvailable.addListener(() => {
+  logFailure("update", applyUpdate());
 });
 
 browser.contextMenus.onClicked.addListener((info, tab) => {

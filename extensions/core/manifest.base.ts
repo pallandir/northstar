@@ -1,4 +1,4 @@
-export const version = "2.8.1";
+export const version = "2.8.2";
 
 const PAGE_HOSTS = [
   "http://localhost/*",
