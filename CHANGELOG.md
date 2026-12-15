@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-15
+
+### Fixed
+
+- Store updates now apply on their own. The extension reloads itself when Chrome has an update waiting, after any send in progress finishes, so users no longer reinstall to get a new version.
+
 ## [2.8.1] - 2026-12-14
 
 ### Added
