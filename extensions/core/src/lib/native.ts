@@ -36,6 +36,7 @@ interface Pending {
 let port: chrome.runtime.Port | null = null;
 let counter = 0;
 const pending = new Map<string, Pending>();
+const inflight = new Set<Promise<unknown>>();
 
 function kindOf(code: ErrorCode): FailureKind {
   if (code === "DAEMON_UNAVAILABLE") return "offline";
@@ -125,6 +126,22 @@ export function request<T>(
   action: NativeAction,
   params: Record<string, unknown> = {},
   timeoutMs?: number,
+): Promise<T> {
+  const tracked = send<T>(action, params, timeoutMs);
+  inflight.add(tracked);
+  const done = () => inflight.delete(tracked);
+  tracked.then(done, done);
+  return tracked;
+}
+
+export async function whenIdle(): Promise<void> {
+  while (inflight.size > 0) await Promise.allSettled([...inflight]);
+}
+
+function send<T>(
+  action: NativeAction,
+  params: Record<string, unknown>,
+  timeoutMs: number | undefined,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let target: chrome.runtime.Port;

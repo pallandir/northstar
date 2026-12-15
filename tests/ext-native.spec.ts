@@ -124,3 +124,28 @@ describe("the native port", () => {
     await assertion;
   });
 });
+
+describe("whenIdle", () => {
+  it("resolves at once when nothing is in flight", async () => {
+    const { whenIdle } = await import("../extensions/core/src/lib/native.js");
+    await expect(whenIdle()).resolves.toBeUndefined();
+  });
+
+  it("waits for every request in flight, including one that fails", async () => {
+    installFakeHost((action) => {
+      if (action === "project.list") throw new HostFailure("BAD_REQUEST", "Bad.", "Fix it.");
+      return action;
+    });
+    const { request, whenIdle } = await import("../extensions/core/src/lib/native.js");
+    const ok = request("system.info");
+    const bad = request("project.list").catch(() => "failed");
+    let idle = false;
+    const waiting = whenIdle().then(() => {
+      idle = true;
+    });
+    expect(idle).toBe(false);
+    await waiting;
+    expect(await ok).toBe("system.info");
+    expect(await bad).toBe("failed");
+  });
+});
