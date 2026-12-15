@@ -107,6 +107,16 @@ own `browser_specific_settings`. Each is a zip with the manifest at the zip root
    privacy-policy URL. Make sure the repo is public so the privacy-policy URL
    resolves.
 
+### How installed copies update
+
+Chrome installs a store update only when the extension's background is idle or the
+browser restarts. Northstar keeps a native helper port open, so it is never idle.
+The background therefore listens for `runtime.onUpdateAvailable`, waits for any
+helper request in flight, closes the port and calls `runtime.reload()`
+(`extensions/core/src/update.ts`). Versions before this listener existed need one
+manual step to reach it: restart Chrome, or click Update on chrome://extensions with
+Developer mode on. Unpacked copies never auto-update.
+
 ### Firefox (AMO)
 
 Firefox publishing is a `v*`-tagged GitHub Actions job
