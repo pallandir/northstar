@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { buildAttachmentRow } from "../extensions/core/src/content/attachment-row.js";
+import {
+  type AttachmentRow,
+  buildAttachmentRow,
+} from "../extensions/core/src/content/attachment-row.js";
 
 if (typeof Blob.prototype.text !== "function") {
   Blob.prototype.text = function text(this: Blob) {
@@ -20,12 +23,12 @@ function svg(name: string): File {
   return new File([SVG], name, { type: "image/svg+xml" });
 }
 
-async function choose(row: HTMLElement, files: File[]): Promise<void> {
-  const input = row.querySelector("input") as HTMLInputElement;
+async function choose(row: AttachmentRow, files: File[]): Promise<void> {
+  const input = row.el.querySelector("input") as HTMLInputElement;
   Object.defineProperty(input, "files", { value: files, configurable: true });
   input.dispatchEvent(new Event("change"));
-  await vi.waitFor(() => expect(row.querySelector(".ns-attach-add")).not.toBeNull());
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(row.pending()).toBe(true);
+  await vi.waitFor(() => expect(row.pending()).toBe(false), { timeout: 5000 });
 }
 
 const names = (row: HTMLElement) =>
@@ -35,7 +38,7 @@ describe("attachment row", () => {
   it("adds a chip for a clean file, collects it, and removes it again", async () => {
     const onProblem = vi.fn();
     const row = buildAttachmentRow([], onProblem);
-    await choose(row.el, [svg("logo.svg")]);
+    await choose(row, [svg("logo.svg")]);
     expect(names(row.el)).toEqual(["logo.svg"]);
     expect(row.collect().attachments.map((a) => a.name)).toEqual(["logo.svg"]);
     expect(onProblem).not.toHaveBeenCalled();
@@ -58,17 +61,14 @@ describe("attachment row", () => {
   it("says why a file was refused and keeps the good ones", async () => {
     const onProblem = vi.fn();
     const row = buildAttachmentRow([], onProblem);
-    await choose(row.el, [
-      new File(["x"], "notes.pdf", { type: "application/pdf" }),
-      svg("ok.svg"),
-    ]);
+    await choose(row, [new File(["x"], "notes.pdf", { type: "application/pdf" }), svg("ok.svg")]);
     expect(names(row.el)).toEqual(["ok.svg"]);
     expect(onProblem).toHaveBeenCalledWith(expect.stringMatching(/not a PNG, JPG or SVG/));
   });
 
   it("disables adding once four files are attached", async () => {
     const row = buildAttachmentRow(["1.png", "2.png", "3.png"], vi.fn());
-    await choose(row.el, [svg("4.svg")]);
+    await choose(row, [svg("4.svg")]);
     expect(names(row.el)).toHaveLength(4);
     expect((row.el.querySelector(".ns-attach-add") as HTMLButtonElement).disabled).toBe(true);
   });
