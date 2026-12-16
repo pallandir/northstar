@@ -55,9 +55,10 @@ function disconnectError(message: string | undefined): BridgeError {
     );
   }
   if (message && /forbidden/i.test(message)) {
+    const id = browser.runtime.id;
     return new BridgeError(
-      "The Northstar helper does not allow this extension.",
-      "Reload this page. If it still fails, start your AI assistant once in the project, which allows this build, then reload again. Run northstar doctor to check.",
+      `The Northstar helper does not allow this extension (id ${id}).`,
+      `Run northstar install --allow-extension ${id} in a terminal, then reload the extension in chrome://extensions and reload this page. Still failing? Run northstar doctor, and search ~/.northstar/logs/northstar.log for "could not allow local extension builds": an EPERM there means your system blocks Northstar from reading Chrome's profile, so allowing the id by hand is the only way.`,
       "offline",
       "NO_HELPER",
     );

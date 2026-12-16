@@ -87,8 +87,8 @@ describe("the native port", () => {
     const pending = request("system.info");
     fake.disconnect("Access to the specified native messaging host is forbidden.");
     await expect(pending).rejects.toMatchObject({
-      message: "The Northstar helper does not allow this extension.",
-      fix: expect.stringContaining("start your AI assistant once"),
+      message: "The Northstar helper does not allow this extension (id test-extension-id).",
+      fix: expect.stringContaining("northstar install --allow-extension test-extension-id"),
       code: "NO_HELPER",
     });
   });
