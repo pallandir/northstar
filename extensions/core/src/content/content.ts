@@ -15,6 +15,7 @@ import type {
 import { probeElement, settleProbe } from "../probe/client.js";
 import type { ProbeOutcome } from "../probe/client.js";
 import type { Rect } from "../types.js";
+import { type ClientPoint, clickedText } from "./caret.js";
 import { buildDraft } from "./draft.js";
 import { Drawer, type DrawerContext } from "./drawer.js";
 import { downloadHandoff } from "./handoff.js";
@@ -64,6 +65,7 @@ interface ContentState {
   lastSend: SendOutcome | null;
   problem: ProblemNote | null;
   missing: Set<string>;
+  restorers: Map<string, () => void>;
   pollTimer: number | null;
 }
 
@@ -97,6 +99,7 @@ function init(): Instance {
     lastSend: null,
     problem: null,
     missing: new Set(),
+    restorers: new Map(),
     pollTimer: null,
   };
   const mode = pageMode();
@@ -287,7 +290,7 @@ function init(): Instance {
     onPick: pick,
   });
 
-  function pick(el: Element): void {
+  function pick(el: Element, at: ClientPoint): void {
     if (!st.active) return;
     const href = location.href;
     surface.setSelection(el);
@@ -305,6 +308,7 @@ function init(): Instance {
         release();
       },
       release,
+      { focusText: clickedText(el, at) },
     );
   }
 
@@ -315,7 +319,15 @@ function init(): Instance {
   }
 
   function drawerCtx(): DrawerContext {
-    return { mode, connected: Boolean(st.lastStatus?.serverReachable) };
+    return {
+      mode,
+      connected: Boolean(st.lastStatus?.serverReachable),
+      page: pageKey(location.href),
+    };
+  }
+
+  function onThisPage(pin: PinModel): boolean {
+    return pin.page === pageKey(location.href);
   }
 
   function pinsForView(): PinModel[] {
@@ -350,7 +362,8 @@ function init(): Instance {
       screenshot = await captureHidden({ x: r.x, y: r.y, w: r.width, h: r.height });
     }
     const draft = buildDraft(el, payload, href, outcome.result, screenshot);
-    await call({ type: "save-request", draft });
+    const saved = await call({ type: "save-request", draft });
+    if (payload.restore) st.restorers.set(field(saved.cid), payload.restore);
     toolbar?.flashSaved();
     await refresh();
   }
@@ -428,11 +441,11 @@ function init(): Instance {
   }
 
   async function handleHandoff(): Promise<void> {
-    const res = await call({ type: "get-comments", page: location.href });
+    const res = await call({ type: "get-comments" });
     const comments = field(res.comments);
     if (comments.length === 0) {
       throw new UserError(
-        "There are no unsent comments on this page to export.",
+        "There are no unsent comments on this site to export.",
         "Add a comment first.",
       );
     }
@@ -443,7 +456,7 @@ function init(): Instance {
     let screenshotDataUrl: string | null | undefined;
     if (opts?.attachScreenshot === true) {
       const pin = st.lastPins.find((p) => p.key === cid);
-      const el = pin ? resolveXPath(pin.operator) : null;
+      const el = pin && onThisPage(pin) ? resolveXPath(pin.operator) : null;
       if (!(el instanceof Element)) {
         throw new UserError(
           "This element was not found on this page.",
@@ -506,13 +519,26 @@ function init(): Instance {
     st.lastPins = field(pinsRes.pins);
     st.lastStatus = field(statusRes.status);
     st.problem = pinsRes.problem ?? null;
-    surface.setPins(st.lastPins, pinHandlers, key);
+    surface.setPins(
+      st.lastPins.filter((pin) => pin.page === key),
+      pinHandlers,
+      key,
+    );
     render();
   }
 
   async function removePin(cid: string): Promise<void> {
     const pin = st.lastPins.find((p) => p.key === cid);
-    if (pin && (pin.kind === "style" || pin.kind === "text") && pin.operation?.from != null) {
+    const restore = st.restorers.get(cid);
+    st.restorers.delete(cid);
+    if (restore && pin && onThisPage(pin)) {
+      restore();
+    } else if (
+      pin &&
+      onThisPage(pin) &&
+      (pin.kind === "style" || pin.kind === "text") &&
+      pin.operation?.from != null
+    ) {
       const el = resolveXPath(pin.operator);
       if (el instanceof HTMLElement) {
         if (

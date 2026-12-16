@@ -384,7 +384,7 @@ describe("Toolbar tooltips", () => {
     new Toolbar(fakeSurface(), handlers());
     expect(tipOf(".ns-grip")).toBe("Drag to move the toolbar");
     expect(buttonByTip("Markdown file").dataset.tip).toBe(
-      "Download this page's unsent comments as a Markdown file",
+      "Download every unsent comment on this site as one Markdown file",
     );
   });
 

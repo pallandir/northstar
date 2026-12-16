@@ -172,7 +172,7 @@ describe("flush", () => {
 
     expect(result.send.rejected).toBe(1);
     expect(result.status).toMatchObject({ queued: 0, failed: 1 });
-    const kept = await mod.queuedForPage(ORIGIN, `${ORIGIN}/`);
+    const kept = await mod.commentsForOrigin(ORIGIN);
     expect(kept).toHaveLength(1);
     expect(kept[0]?.rejection).toMatchObject({
       field: "source.path",
@@ -214,7 +214,7 @@ describe("flush", () => {
       rejected: 2,
       reason: "The comment field is empty.",
     });
-    expect(await mod.queuedForPage(ORIGIN, `${ORIGIN}/`)).toHaveLength(2);
+    expect(await mod.commentsForOrigin(ORIGIN)).toHaveLength(2);
   });
 
   it("fails loudly and keeps the queue when the helper is not installed", async () => {
@@ -322,15 +322,12 @@ describe("status", () => {
 });
 
 describe("page scoping", () => {
-  it("returns only the comments of the requested page", async () => {
+  it("returns the comments of every page on the origin", async () => {
     const mod = await import("../extensions/core/src/lib/transport.js");
     await mod.saveDraft(ORIGIN, draft("home", `${ORIGIN}/`));
     await mod.saveDraft(ORIGIN, draft("user", `${ORIGIN}/users/8123`));
 
-    expect((await mod.queuedForPage(ORIGIN, `${ORIGIN}/`)).map((c) => c.comment)).toEqual(["home"]);
-    expect(
-      (await mod.queuedForPage(ORIGIN, `${ORIGIN}/users/8123/?tab=a#top`)).map((c) => c.comment),
-    ).toEqual(["user"]);
+    expect((await mod.commentsForOrigin(ORIGIN)).map((c) => c.comment)).toEqual(["home", "user"]);
   });
 
   it("refuses to save a draft taken on another origin", async () => {
@@ -534,7 +531,7 @@ describe("attachments", () => {
       removeAttachments: [0],
       addAttachments: [png("c")],
     });
-    const [after] = await mod.commentsForPage(ORIGIN, `${ORIGIN}/`);
+    const [after] = await mod.commentsForOrigin(ORIGIN);
     expect(after?.attachments?.map((a) => a.name)).toEqual(["b.png", "c.png"]);
 
     await expect(
@@ -594,7 +591,7 @@ describe("attachments", () => {
     });
     await expect(mod.flush(ORIGIN)).rejects.toBeTruthy();
 
-    const left = await mod.queuedForPage(ORIGIN, `${ORIGIN}/`);
+    const left = await mod.commentsForOrigin(ORIGIN);
     expect(left.map((c) => c.comment)).toEqual(["two"]);
     expect(left[0]?.sendingAt).toBeUndefined();
   });

@@ -878,6 +878,28 @@
   font-size: var(--ns-fs-md);
 }
 
+.ns-editor ns-keep {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--ns-radius-control);
+  background: var(--ns-bg-sunken);
+  color: var(--ns-text-muted);
+  font-size: var(--ns-fs-xs);
+  user-select: none;
+}
+
+.ns-editor ns-keep::before {
+  content: attr(data-label);
+}
+
+.ns-drawer-page {
+  padding: var(--ns-s3) var(--ns-s3) var(--ns-s1);
+  font-size: var(--ns-fs-xs);
+  font-weight: 600;
+  color: var(--ns-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .ns-drawer-item {
   padding: 10px var(--ns-s3);
   border-radius: var(--ns-radius-control);

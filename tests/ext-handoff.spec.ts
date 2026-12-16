@@ -110,6 +110,20 @@ describe("buildHandoffMarkdown", () => {
     expect(md).toContain("Element: `/html/body/main[1]`");
   });
 
+  it("puts every page in one file, grouped per page with items numbered across the file", () => {
+    const md = buildHandoffMarkdown([
+      baseRequest({ cid: "a", comment: "first", url: "http://localhost:3000/a" }),
+      baseRequest({ cid: "b", comment: "second", url: "http://localhost:3000/b" }),
+      baseRequest({ cid: "c", comment: "third", url: "http://localhost:3000/a/" }),
+    ]);
+    expect(md).toContain("pages: 2\n");
+    expect(md).toContain("count: 3\n");
+    expect(md.match(/^## Page /gm)).toHaveLength(2);
+    expect(md.indexOf("## Page /a")).toBeLessThan(md.indexOf("> first"));
+    expect(md.indexOf("> third")).toBeLessThan(md.indexOf("## Page /b"));
+    expect(md).toContain("### 3. Comment");
+  });
+
   it("is real markdown, not HTML: no tags, YAML front matter at the top", () => {
     const md = buildHandoffMarkdown([baseRequest()]);
     expect(md.startsWith("---\n")).toBe(true);

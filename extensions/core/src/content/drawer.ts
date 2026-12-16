@@ -21,11 +21,12 @@ export interface DrawerHandlers {
 export interface DrawerContext {
   mode: Mode;
   connected: boolean;
+  page: string;
 }
 
 const COMMENT_MAX_LENGTH = 4000;
 
-const DEFAULT_CTX: DrawerContext = { mode: "remote", connected: false };
+const DEFAULT_CTX: DrawerContext = { mode: "remote", connected: false, page: "" };
 
 export class Drawer {
   private readonly root: HTMLElement;
@@ -236,14 +237,25 @@ export class Drawer {
       empty.className = "ns-drawer-empty";
       empty.textContent =
         this.activeTab === "comments"
-          ? "No comments on this page yet."
+          ? "No comments on this site yet."
           : "No implemented comments yet.";
       this.listEl.append(empty);
       return;
     }
 
-    for (const pin of list) {
-      this.listEl.append(this.item(pin));
+    const groups = new Map<string, PinModel[]>();
+    for (const pin of [...list].sort(
+      (a, b) => Number(b.page === this.ctx.page) - Number(a.page === this.ctx.page),
+    )) {
+      groups.set(pin.page, [...(groups.get(pin.page) ?? []), pin]);
+    }
+    for (const [page, pins] of groups) {
+      const heading = document.createElement("div");
+      heading.className = "ns-drawer-page";
+      heading.textContent = page === this.ctx.page ? "This page" : pagePath(page);
+      heading.title = page;
+      this.listEl.append(heading);
+      for (const pin of pins) this.listEl.append(this.item(pin));
     }
   }
 
@@ -300,6 +312,10 @@ export class Drawer {
       screenshotCheckbox.type = "checkbox";
       screenshotCheckbox.checked = this.draft?.screenshot ?? pin.hasScreenshot;
       this.editShot = screenshotCheckbox;
+      if (pin.page !== this.ctx.page) {
+        screenshotCheckbox.disabled = true;
+        screenshotRow.title = `Open ${pagePath(pin.page)} to change the screenshot`;
+      }
       screenshotRow.append(screenshotCheckbox, document.createTextNode(" Attach selected area"));
 
       const actions = document.createElement("div");
@@ -373,6 +389,10 @@ export class Drawer {
     }
     return row;
   }
+}
+
+function pagePath(page: string): string {
+  return page.replace(/^(?:[a-z][a-z0-9+.-]*:\/\/[^/]*|null)/i, "") || "/";
 }
 
 function problemNote(error: string, fix: string): HTMLElement {

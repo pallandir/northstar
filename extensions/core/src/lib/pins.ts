@@ -1,11 +1,8 @@
+import { pageKey } from "@northstar/protocol";
 import type { PinModel, PinStatus, ProblemNote } from "../messages.js";
 import type { ComponentInfo, QueuedRequest, RouteInfo, SourceLocation } from "../types.js";
-import {
-  type ServerComment,
-  type ServerStatus,
-  fetchServerComments,
-  queuedForPage,
-} from "./transport.js";
+import { listForOrigin } from "./queue.js";
+import { type ServerComment, type ServerStatus, fetchServerComments } from "./transport.js";
 
 const TARGET_TEXT_MAX = 22;
 
@@ -16,12 +13,12 @@ const STATUS_MAP: Record<ServerStatus, PinStatus> = {
   wontfix: "wontfix",
 };
 
-export async function pagePins(
+export async function sitePins(
   origin: string,
   page: string,
 ): Promise<{ pins: PinModel[]; problem: ProblemNote | null }> {
   const [queued, server] = await Promise.all([
-    queuedForPage(origin, page),
+    listForOrigin(origin),
     fetchServerComments(origin, page),
   ]);
   return {
@@ -33,6 +30,7 @@ export async function pagePins(
 function queuedPin(q: QueuedRequest): PinModel {
   return {
     key: q.cid,
+    page: pageKey(q.url),
     operator: q.operator,
     text: q.comment,
     status: "pending",
@@ -52,6 +50,7 @@ function queuedPin(q: QueuedRequest): PinModel {
 function syncedPin(s: ServerComment): PinModel {
   return {
     key: s.id,
+    page: pageKey(s.url),
     operator: s.operator,
     text: s.comment,
     status: STATUS_MAP[s.status],

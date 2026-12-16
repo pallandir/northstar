@@ -1,11 +1,10 @@
-import {
-  type HandoffOutcome,
-  type PostCommentsResponse,
-  type Readiness,
-  type StoredAttachment,
-  type TemplateId,
-  type UserConfig,
-  samePage,
+import type {
+  HandoffOutcome,
+  PostCommentsResponse,
+  Readiness,
+  StoredAttachment,
+  TemplateId,
+  UserConfig,
 } from "@northstar/protocol";
 import type { DeferralNotice, ProblemNote, QueueStatus, SendOutcome } from "../messages.js";
 import type {
@@ -199,13 +198,8 @@ export function saveDraft(origin: string, draft: DraftRequest): Promise<QueuedRe
   return enqueue(draft);
 }
 
-export async function commentsForPage(origin: string, page: string): Promise<QueuedRequest[]> {
-  const items = (await listForOrigin(origin)).filter((item) => samePage(item.url, page));
-  return withAttachments(await withScreenshots(items));
-}
-
-export async function queuedForPage(origin: string, page: string): Promise<QueuedRequest[]> {
-  return (await listForOrigin(origin)).filter((item) => samePage(item.url, page));
+export async function commentsForOrigin(origin: string): Promise<QueuedRequest[]> {
+  return withAttachments(await withScreenshots(await listForOrigin(origin)));
 }
 
 export async function fetchServerComments(
@@ -216,9 +210,9 @@ export async function fetchServerComments(
   const link = await resolveLink(origin, page);
   if (link.kind !== "connected") return { comments: [], problem: null };
   try {
-    const body = await callProject(link, "comments.list", { page });
+    const body = await callProject(link, "comments.list", {});
     if (!Array.isArray(body)) throw unreadable("comment list");
-    const comments = body.map(parseServerComment).filter((c) => samePage(c.url, page));
+    const comments = body.map(parseServerComment).filter((c) => originOf(c.url) === origin);
     return { comments, problem: null };
   } catch (err) {
     if (err instanceof BridgeError && err.kind === "api") {

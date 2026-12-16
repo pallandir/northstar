@@ -54,7 +54,7 @@ describe("installPicker", () => {
     }
     expect(pageSaw).not.toHaveBeenCalled();
     expect(h.onPick).toHaveBeenCalledOnce();
-    expect(h.onPick).toHaveBeenCalledWith(el);
+    expect(h.onPick).toHaveBeenCalledWith(el, { x: 0, y: 0 });
   });
 
   it("leaves page events alone when not picking", () => {

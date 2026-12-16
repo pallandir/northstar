@@ -15,6 +15,7 @@ import type { Operation } from "../types.js";
 import { buildAttachmentRow } from "./attachment-row.js";
 import { buildColorPicker } from "./color-picker.js";
 import { ICON_CHEVRON, icon } from "./icons.js";
+import { PreservedNode, createPreservation, restoreKept } from "./preserve.js";
 
 type InspectorTabId = "comment" | "text" | "color" | "remove";
 
@@ -25,6 +26,7 @@ export interface InspectorSubmission {
   attachScreenshot: boolean;
   attachments: Attachment[];
   removedAttachments: number[];
+  restore?: () => void;
 }
 
 export interface InspectorOptions {
@@ -33,6 +35,7 @@ export interface InspectorOptions {
   initialPlanFirst?: boolean;
   initialAttachScreenshot?: boolean;
   initialAttachmentNames?: string[];
+  focusText?: string | null;
   onDelete?: () => void;
 }
 
@@ -49,7 +52,7 @@ interface TabController {
   activate: () => void;
   deactivate: () => void;
   hasContent: () => boolean;
-  collect: () => { comment: string; operation: Operation } | null;
+  collect: () => { comment: string; operation: Operation; restore?: () => void } | null;
   hint?: string;
   destroy?: () => void;
 }
@@ -115,6 +118,18 @@ const LineBreak = HardBreak.extend({
   },
 });
 
+const EditorDocument = Document.extend({ content: "paragraph" });
+const { PreservedInline, protectChildren } = createPreservation([
+  EditorDocument,
+  Paragraph,
+  Text,
+  Bold,
+  Italic,
+  Underline,
+  Strike,
+  LineBreak,
+]);
+
 const REMOVE_PROMPT =
   "Remove this element from the page, along with any code, styles or assets only it uses.";
 const DEFAULT_HINT = "Enter saves, Esc cancels";
@@ -146,7 +161,7 @@ export function buildInspector(
   bodyHost.className = "ns-inspector-body";
 
   const commentTab = buildCommentTab(opts.initialText);
-  const textTab = buildTextTab(el);
+  const textTab = buildTextTab(el, opts.focusText ?? null);
   const colorTab = buildColorTab(el);
   const removeTab = buildRemoveTab();
   const tabs: TabController[] = opts.editOnly
@@ -377,18 +392,19 @@ function inlineNodes(html: string): Node[] {
   return paragraph ? Array.from(paragraph.childNodes) : [];
 }
 
-function inlineHtml(editor: Editor): string {
+function renderInline(editor: Editor, kept: Element[]): HTMLElement {
   const holder = document.createElement("div");
   holder.append(...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)));
-  return holder.innerHTML;
+  restoreKept(holder, kept);
+  return holder;
 }
 
-function buildTextTab(el: HTMLElement): TabController {
+function buildTextTab(el: HTMLElement, focusText: string | null): TabController {
   const body = document.createElement("div");
   body.className = "ns-inspector-tab-body";
 
-  const isLeaf = el.children.length === 0;
-  const originalNodes = Array.from(el.childNodes).map((node) => node.cloneNode(true));
+  const originalNodes = Array.from(el.childNodes);
+  const { html: protectedHtml, kept } = protectChildren(el);
   const from = (el.textContent ?? "").trim();
 
   const bar = document.createElement("div");
@@ -398,9 +414,6 @@ function buildTextTab(el: HTMLElement): TabController {
 
   const host = document.createElement("div");
   host.className = "ns-editor";
-  if (!isLeaf) {
-    host.title = "This element has child elements, so its text cannot be previewed live";
-  }
 
   const computed = getComputedStyle(el);
   const natives = NATIVE_FORMATS.filter((format) => format.present(computed));
@@ -414,10 +427,9 @@ function buildTextTab(el: HTMLElement): TabController {
   const editor = new Editor({
     element: host,
     injectCSS: false,
-    editable: isLeaf,
-    content: `<p>${opening}${el.innerHTML}${closing}</p>`,
+    content: `<p>${opening}${protectedHtml}${closing}</p>`,
     extensions: [
-      Document.extend({ content: "paragraph" }),
+      EditorDocument,
       Paragraph,
       Text,
       Bold,
@@ -426,11 +438,29 @@ function buildTextTab(el: HTMLElement): TabController {
       Strike,
       TextStyle,
       FontSize,
+      PreservedInline,
+      PreservedNode,
       LineBreak,
       UndoRedo,
     ],
   });
-  const initial = inlineHtml(editor);
+  const initial = renderInline(editor, kept).innerHTML;
+
+  let pendingFocus = focusText;
+  const selectFocusText = () => {
+    const wanted = pendingFocus;
+    if (wanted === null) return false;
+    pendingFocus = null;
+    let range: { from: number; to: number } | null = null;
+    editor.state.doc.descendants((node, pos) => {
+      if (range || !node.isText) return;
+      const at = (node.text ?? "").indexOf(wanted);
+      if (at >= 0) range = { from: pos + at, to: pos + at + wanted.length };
+    });
+    if (!range) return false;
+    editor.chain().focus().setTextSelection(range).run();
+    return true;
+  };
 
   const onSelection = () => {
     const chain = editor.chain().focus();
@@ -451,7 +481,6 @@ function buildTextTab(el: HTMLElement): TabController {
   sizeTrigger.setAttribute("aria-label", "Text size");
   const sizeLabel = document.createElement("span");
   sizeTrigger.append(sizeLabel, icon(ICON_CHEVRON, "ns-size-chevron"));
-  sizeTrigger.disabled = !isLeaf;
 
   const sizeMenu = document.createElement("div");
   sizeMenu.className = "ns-size-menu";
@@ -548,7 +577,6 @@ function buildTextTab(el: HTMLElement): TabController {
     btn.textContent = label;
     btn.title = name;
     btn.setAttribute("aria-label", name);
-    btn.disabled = !isLeaf;
     btn.addEventListener("mousedown", (event) => event.preventDefault());
     btn.addEventListener("click", () => {
       const chain = onSelection();
@@ -574,15 +602,12 @@ function buildTextTab(el: HTMLElement): TabController {
       btn.setAttribute("aria-pressed", String(editor.isActive(key)));
   };
   const apply = () => {
-    if (!isLeaf) return;
     if (editor.getText().trim() === "") {
       revert();
       return;
     }
     for (const format of natives) el.style[format.style] = format.neutral;
-    el.replaceChildren(
-      ...inlineNodes(editor.getHTML()).map((node) => document.importNode(node, true)),
-    );
+    el.replaceChildren(...renderInline(editor, kept).childNodes);
     applied = true;
   };
   editor.on("update", apply);
@@ -594,13 +619,13 @@ function buildTextTab(el: HTMLElement): TabController {
 
   const revert = () => {
     if (!applied) return;
-    el.replaceChildren(...originalNodes.map((node) => node.cloneNode(true)));
+    el.replaceChildren(...originalNodes);
     for (const [style, value] of originalStyles) el.style[style] = value;
     applied = false;
   };
 
   const changedHtml = () => {
-    const to = inlineHtml(editor);
+    const to = renderInline(editor, kept).innerHTML;
     return to !== initial && editor.getText({ blockSeparator: "\n" }).trim() !== "" ? to : null;
   };
 
@@ -611,10 +636,10 @@ function buildTextTab(el: HTMLElement): TabController {
     hint: "Enter adds a line, Cmd or Ctrl+Enter saves",
     activate: () => {
       if (changedHtml() !== null && !applied) apply();
-      if (isLeaf) editor.commands.focus("end");
+      if (!selectFocusText()) editor.commands.focus("end");
     },
     deactivate: revert,
-    hasContent: () => isLeaf && changedHtml() !== null,
+    hasContent: () => changedHtml() !== null,
     collect: () => {
       const to = changedHtml();
       if (to === null) {
@@ -629,6 +654,7 @@ function buildTextTab(el: HTMLElement): TabController {
       return {
         comment: `${from ? `Change text from "${from}" to ${target}` : `Set text to ${target}`}${defaults && `.${defaults}`}`,
         operation: { type: "text", property: plain ? null : "html", from, to },
+        restore: revert,
       };
     },
     destroy: () => {

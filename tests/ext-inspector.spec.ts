@@ -388,17 +388,90 @@ describe("buildInspector", () => {
       expect(onCancel).not.toHaveBeenCalled();
     });
 
-    it("keeps the editor and format buttons disabled for a non-leaf element", () => {
-      const el = mount(document.createElement("div"));
-      const child = document.createElement("span");
-      child.textContent = "child";
-      el.append(child);
-      const { panel } = buildInspector(el, vi.fn(), vi.fn());
-      tabButton(panel, "Text").click();
-      expect(must(panel.querySelector(".ProseMirror")).getAttribute("contenteditable")).toBe(
-        "false",
-      );
-      expect(must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).disabled).toBe(true);
+    describe("elements with children", () => {
+      const editHtml = (panel: HTMLElement, change: (html: string) => string) => {
+        const dom = must(panel.querySelector<HTMLElement>(".ProseMirror")) as unknown as {
+          editor: { getHTML: () => string; commands: { setContent: (c: string) => boolean } };
+        };
+        dom.editor.commands.setContent(change(dom.editor.getHTML()));
+      };
+
+      it("edits the subtitle of a heading and keeps the bold title and the line break", () => {
+        const el = mount(document.createElement("h1"));
+        el.innerHTML = "<strong>Title</strong><br>Subtitle";
+        const { panel } = buildInspector(el, vi.fn(), vi.fn());
+        tabButton(panel, "Text").click();
+        expect(must(panel.querySelector(".ProseMirror")).getAttribute("contenteditable")).toBe(
+          "true",
+        );
+        expect(must(panel.querySelector<HTMLButtonElement>(".ns-format--bold")).disabled).toBe(
+          false,
+        );
+        editHtml(panel, (html) => html.replace("Subtitle", "A new subtitle"));
+        expect(el.innerHTML).toBe("<strong>Title</strong><br>A new subtitle");
+      });
+
+      it("keeps a child span with its class", () => {
+        const el = mount(document.createElement("p"));
+        el.innerHTML = '<span class="sub">Sub</span> tail';
+        const { panel } = buildInspector(el, vi.fn(), vi.fn());
+        tabButton(panel, "Text").click();
+        editHtml(panel, (html) => html.replace("tail", "end"));
+        expect(el.innerHTML).toBe('<span class="sub">Sub</span> end');
+      });
+
+      it("keeps a child svg on the page and puts the original node back on cancel", () => {
+        const el = mount(document.createElement("button"));
+        el.innerHTML = '<svg id="icon"></svg>Save';
+        const icon = must(el.querySelector("svg"));
+        const { panel } = buildInspector(el, vi.fn(), vi.fn());
+        tabButton(panel, "Text").click();
+        expect(panel.querySelector("ns-keep")?.getAttribute("data-label")).toBe("svg");
+        editHtml(panel, (html) => html.replace("Save", "Send"));
+        expect(el.textContent).toBe("Send");
+        expect(el.querySelector("svg#icon")).not.toBeNull();
+        panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        expect(el.querySelector("svg")).toBe(icon);
+        expect(el.textContent).toBe("Save");
+      });
+
+      it("opens with the clicked subtitle selected so formatting only touches it", () => {
+        const el = mount(document.createElement("h1"));
+        el.innerHTML = "<strong>Title</strong><br>Subtitle";
+        const { panel } = buildInspector(el, vi.fn(), vi.fn(), { focusText: "Subtitle" });
+        tabButton(panel, "Text").click();
+        must(panel.querySelector<HTMLButtonElement>(".ns-format--italic")).click();
+        expect(el.innerHTML).toBe("<strong>Title</strong><br><em>Subtitle</em>");
+      });
+
+      it("hands back a restore that puts the original children back after saving", async () => {
+        const el = mount(document.createElement("h1"));
+        el.innerHTML = "<strong>Title</strong><br>Subtitle";
+        const onSubmit = vi.fn<(r: InspectorSubmission) => void>();
+        const { panel } = buildInspector(el, onSubmit, vi.fn());
+        tabButton(panel, "Text").click();
+        editHtml(panel, (html) => html.replace("Subtitle", "Changed"));
+        saveButton(panel).click();
+        await Promise.resolve();
+        expect(el.innerHTML).toBe("<strong>Title</strong><br>Changed");
+        onSubmit.mock.calls[0][0].restore?.();
+        expect(el.innerHTML).toBe("<strong>Title</strong><br>Subtitle");
+      });
+
+      it("keeps the colour of a styled child when the size changes", () => {
+        const el = mount(document.createElement("p"));
+        el.innerHTML = '<span style="color: red; display: inline">Hi</span>';
+        const { panel } = buildInspector(el, vi.fn(), vi.fn());
+        tabButton(panel, "Text").click();
+        must(panel.querySelector<HTMLButtonElement>(".ns-size-trigger")).click();
+        must(
+          Array.from(panel.querySelectorAll<HTMLButtonElement>(".ns-size-option")).find(
+            (b) => b.textContent === "24px",
+          ),
+        ).click();
+        expect(el.innerHTML).toContain("color: red");
+        expect(el.innerHTML).toContain("font-size: 24px");
+      });
     });
 
     it("submits nothing when the text is unchanged", () => {

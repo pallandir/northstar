@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Surface } from "../extensions/core/src/content/surface.js";
+import { Surface, pinPoint, spreadPins } from "../extensions/core/src/content/surface.js";
 
 const surfaces: Surface[] = [];
 afterEach(() => {
@@ -99,5 +99,40 @@ describe("Surface host", () => {
     const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     root().dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe("pin placement", () => {
+  const box = (left: number, top: number, w: number, h: number) => ({
+    left,
+    top,
+    right: left + w,
+    bottom: top + h,
+  });
+
+  it("keeps a pin for a page sized container inside the viewport", () => {
+    expect(pinPoint(box(0, 0, 1200, 3000), 1200, 800)).toEqual({ x: 16, y: 16 });
+  });
+
+  it("keeps the pin visible while a tall container is scrolled under the top edge", () => {
+    expect(pinPoint(box(0, -2000, 1200, 3000), 1200, 800)).toEqual({ x: 16, y: 16 });
+  });
+
+  it("leaves a pin that is already inside the viewport where it was", () => {
+    expect(pinPoint(box(300, 200, 100, 50), 1200, 800)).toEqual({ x: 300, y: 200 });
+  });
+
+  it("lets a pin scroll away with a container that is fully off screen", () => {
+    expect(pinPoint(box(0, -900, 1200, 600), 1200, 800)).toEqual({ x: 0, y: -900 });
+  });
+
+  it("spreads pins that share a point so each stays clickable", () => {
+    const [a, b, c] = spreadPins([
+      { x: 16, y: 16 },
+      { x: 16, y: 16 },
+      { x: 16, y: 16 },
+    ]);
+    expect(b.x - a.x).toBeGreaterThanOrEqual(28);
+    expect(c.x - b.x).toBeGreaterThanOrEqual(28);
   });
 });

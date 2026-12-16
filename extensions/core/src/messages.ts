@@ -20,6 +20,7 @@ interface PinOperation {
 
 export interface PinModel {
   key: string;
+  page: string;
   operator: string;
   text: string;
   status: PinStatus;
@@ -89,7 +90,7 @@ export type Message =
   | { type: "capture-region"; rect: Rect; dpr: number }
   | { type: "save-request"; draft: DraftRequest }
   | { type: "page-comments"; page: string }
-  | { type: "get-comments"; page: string }
+  | { type: "get-comments" }
   | { type: "remove-comment"; cid: string }
   | { type: "clear-all" }
   | {
@@ -222,8 +223,9 @@ export function parseMessage(raw: unknown): Message {
     case "save-request":
       return { type: "save-request", draft: parseDraft(raw.draft) };
     case "page-comments":
+      return { type: "page-comments", page: text(raw, "page") };
     case "get-comments":
-      return { type: raw.type, page: text(raw, "page") };
+      return { type: "get-comments" };
     case "remove-comment":
       return { type: "remove-comment", cid: text(raw, "cid") };
     case "update-comment": {

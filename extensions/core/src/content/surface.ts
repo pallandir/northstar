@@ -14,6 +14,39 @@ import { TopLayer } from "./top-layer.js";
 const OVERLAY_MARGIN = 8;
 const INSPECTOR_WIDTH = 380;
 const MISSING_GRACE_MS = 2000;
+const PIN_INSET = 16;
+const PIN_SIZE = 28;
+
+export interface PinPoint {
+  x: number;
+  y: number;
+}
+
+export function pinPoint(
+  rect: { left: number; top: number; right: number; bottom: number },
+  viewportW: number,
+  viewportH: number,
+): PinPoint {
+  const offScreen =
+    rect.right <= 0 || rect.bottom <= 0 || rect.left >= viewportW || rect.top >= viewportH;
+  if (offScreen) return { x: rect.left, y: rect.top };
+  const clamp = (v: number, max: number) => Math.max(PIN_INSET, Math.min(v, max - PIN_INSET));
+  return { x: clamp(rect.left, viewportW), y: clamp(rect.top, viewportH) };
+}
+
+export function spreadPins(points: PinPoint[]): PinPoint[] {
+  const placed: PinPoint[] = [];
+  for (const point of points) {
+    const next = { ...point };
+    while (
+      placed.some((p) => Math.abs(p.x - next.x) < PIN_SIZE && Math.abs(p.y - next.y) < PIN_SIZE)
+    ) {
+      next.x += PIN_SIZE;
+    }
+    placed.push(next);
+  }
+  return placed;
+}
 
 interface ActivePin {
   model: PinModel;
@@ -492,6 +525,7 @@ export class Surface {
     const writes: Array<() => void> = [];
     const onPage = this.pinsOnPage();
     let detached = false;
+    const visible: Array<{ pin: ActivePin; point: PinPoint }> = [];
 
     for (const pin of this.pins.values()) {
       if (pin.model.status === "resolved") continue;
@@ -506,13 +540,24 @@ export class Surface {
         });
         continue;
       }
-      const rect = (pin.anchor as Element).getBoundingClientRect();
-      writes.push(() => {
-        pin.el.style.display = "";
-        pin.el.style.left = `${rect.left}px`;
-        pin.el.style.top = `${rect.top}px`;
+      visible.push({
+        pin,
+        point: pinPoint(
+          (pin.anchor as Element).getBoundingClientRect(),
+          window.innerWidth,
+          window.innerHeight,
+        ),
       });
     }
+
+    const spread = spreadPins(visible.map((v) => v.point));
+    visible.forEach(({ pin }, i) => {
+      writes.push(() => {
+        pin.el.style.display = "";
+        pin.el.style.left = `${spread[i].x}px`;
+        pin.el.style.top = `${spread[i].y}px`;
+      });
+    });
 
     if (this.selectionEl?.isConnected && this.selectionBox) {
       const box = this.selectionBox;

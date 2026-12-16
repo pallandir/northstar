@@ -4,11 +4,10 @@ import { browser } from "./lib/browser.js";
 import { captureRegion } from "./lib/capture.js";
 import { UserError, toFailure } from "./lib/errors.js";
 import { isLocalFile, isLocalHtmlFile, isLocalUrl, originOf } from "./lib/origins.js";
-import { pagePins } from "./lib/pins.js";
-
+import { sitePins } from "./lib/pins.js";
 import {
   clearAll,
-  commentsForPage,
+  commentsForOrigin,
   dismissNotice,
   flush,
   removeComment,
@@ -128,14 +127,14 @@ async function dispatch(message: Message, sender: chrome.runtime.MessageSender):
     case "page-comments": {
       const tab = senderTab(sender);
       const page = pageOnOrigin(tab, message.page);
-      const { pins, problem } = await pagePins(tab.origin, page);
+      const { pins, problem } = await sitePins(tab.origin, page);
       return { ok: true, pins, page, problem };
     }
     case "get-comments": {
       const tab = senderTab(sender);
       return {
         ok: true,
-        comments: await commentsForPage(tab.origin, pageOnOrigin(tab, message.page)),
+        comments: await commentsForOrigin(tab.origin),
       };
     }
     case "remove-comment": {
