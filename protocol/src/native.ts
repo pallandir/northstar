@@ -53,7 +53,7 @@ export const actionParams = {
     })
     .strict(),
   "status.get": z.object({ root }).strict(),
-  "comments.list": z.object({ root, page: pageParam }).strict(),
+  "comments.list": z.object({ root, page: pageParam.optional() }).strict(),
   "comments.add": z.object({ root, drafts: z.array(z.unknown()).min(1).max(200) }).strict(),
   "comments.clear": z
     .object({ root, page: pageParam.optional(), all: z.boolean().optional() })

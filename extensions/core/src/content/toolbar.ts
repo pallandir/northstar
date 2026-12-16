@@ -21,7 +21,7 @@ const PICK_OFF_TIP = "Picking is paused, click to pick elements to comment on";
 const COMMENTS_OPEN_TIP = "Open the comments panel";
 const COMMENTS_CLOSE_TIP = "Close the comments panel";
 const SEND_READY_TIP = "Send your comments to your AI assistant";
-const HANDOFF_TIP = "Download this page's unsent comments as a Markdown file";
+const HANDOFF_TIP = "Download every unsent comment on this site as one Markdown file";
 
 function setTip(el: HTMLElement, tip: string): void {
   el.dataset.tip = tip;

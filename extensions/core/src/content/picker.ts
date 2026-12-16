@@ -9,7 +9,7 @@ export interface PickerHost {
   clearSelection: () => void;
   stopPicking: () => void;
   onHover: (target: Element | null) => void;
-  onPick: (target: Element) => void;
+  onPick: (target: Element, at: { x: number; y: number }) => void;
 }
 
 const SWALLOWED = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"] as const;
@@ -31,7 +31,8 @@ export function installPicker(host: PickerHost): () => void {
     if (event.type !== "click" || !(event.target instanceof Element)) return;
     host.onHover(null);
     if (host.hasInspector()) host.closeInspector();
-    host.onPick(event.target);
+    const { clientX, clientY } = event as MouseEvent;
+    host.onPick(event.target, { x: clientX, y: clientY });
   };
 
   const onKey = (event: KeyboardEvent) => {

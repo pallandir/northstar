@@ -88,7 +88,7 @@ async function requestLoopbackAccess(): Promise<Grant> {
 
 function statusLine(url: string | undefined, status: QueueStatus): string {
   if (url === undefined || !isLocalUrl(url)) {
-    return "Comments on this page are exported as a handoff file.";
+    return "Comments on this site are exported as a handoff file.";
   }
   switch (status.connection) {
     case "offline":
@@ -122,7 +122,7 @@ export async function refreshTitle(tabId: number, known?: QueueStatus): Promise<
   if (tab.url !== undefined && isLocalUrl(tab.url)) {
     line = statusLine(tab.url, known ?? (await fetchStatus(originOf(tab.url))));
   } else {
-    line = "Comments on this page are exported as a handoff file.";
+    line = "Comments on this site are exported as a handoff file.";
   }
   const head =
     state?.mode === "on"
