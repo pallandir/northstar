@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -40,4 +40,20 @@ test("unpacked Northstar builds are found in every Chrome profile and the others
   });
   make("Profile 2", { [`${"e".repeat(31)}f`]: { location: 4, path: build("Northstar") } });
   assert.deepEqual(findLocalExtensionIds(home, "darwin"), [mine, `${"e".repeat(31)}f`]);
+});
+
+test("an unreadable Chrome profile folder says what to grant instead of a bare EPERM", async () => {
+  const { findLocalExtensionIds, chromeUserDataDir } = await import(
+    "../mcp/src/install/chrome-extensions.js"
+  );
+  const locked = mkdtempSync(join(tmpdir(), "ns-locked-"));
+  dirs.push(locked);
+  const chrome = chromeUserDataDir(locked, "darwin") as string;
+  mkdirSync(chrome, { recursive: true });
+  chmodSync(chrome, 0o000);
+  try {
+    assert.throws(() => findLocalExtensionIds(locked, "darwin"), /Full Disk Access/);
+  } finally {
+    chmodSync(chrome, 0o755);
+  }
 });

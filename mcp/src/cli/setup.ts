@@ -13,6 +13,7 @@ import { northstarPluginInstalled } from "../install/plugin.js";
 import { readRecord } from "../install/record.js";
 import { feedbackText } from "../lib/hook-feedback.js";
 import { projectRoot } from "../lib/paths.js";
+import { extraExtensionIds } from "../native/host.js";
 
 interface Options {
   agents: AgentName[];
@@ -85,6 +86,11 @@ function detect(home: string): AgentName[] {
   );
 }
 
+function allowedIds(options: Options): string[] {
+  if (options.extensionIds.length === 0) return findLocalExtensionIds(options.home);
+  return [...new Set([...extraExtensionIds(options.home), ...options.extensionIds])];
+}
+
 function installBrowserHost(options: Options, dryRun: boolean): HostResult[] {
   const script = process.argv[1];
   if (!script) throw new Error("Northstar cannot tell which script the browser helper should run.");
@@ -98,7 +104,7 @@ function installBrowserHost(options: Options, dryRun: boolean): HostResult[] {
     home: options.home,
     node: process.execPath,
     script: real,
-    extensionIds: [...new Set([...options.extensionIds, ...findLocalExtensionIds(options.home)])],
+    extensionIds: allowedIds(options),
     dryRun,
   });
 }

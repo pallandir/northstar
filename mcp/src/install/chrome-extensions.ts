@@ -25,6 +25,20 @@ function manifestName(directory: string): string | null {
   return typeof manifest?.name === "string" ? manifest.name : null;
 }
 
+function profileFolders(root: string) {
+  try {
+    return readdirSync(root, { withFileTypes: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EPERM" || code === "EACCES") {
+      throw new Error(
+        `This process is not allowed to read Chrome's profile folder (${root}). On macOS, give your terminal app Full Disk Access in System Settings, Privacy & Security, then restart it. Or skip the scan: run northstar install --allow-extension <id>, with the id shown in the extension's error message.`,
+      );
+    }
+    throw error;
+  }
+}
+
 interface PreferenceEntry {
   location?: number;
   path?: string;
@@ -37,7 +51,7 @@ export function findLocalExtensionIds(
   const root = chromeUserDataDir(home, platform);
   if (!root || !existsSync(root)) return [];
   const ids = new Set<string>();
-  for (const profile of readdirSync(root, { withFileTypes: true })) {
+  for (const profile of profileFolders(root)) {
     if (!profile.isDirectory()) continue;
     for (const file of ["Secure Preferences", "Preferences"]) {
       const preferences = readJson(join(root, profile.name, file)) as {
